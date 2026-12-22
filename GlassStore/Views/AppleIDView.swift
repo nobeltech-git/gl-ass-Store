@@ -1,3 +1,4 @@
+
 import SwiftUI
 
 struct AppleIDView: View {
@@ -11,10 +12,31 @@ struct AppleIDView: View {
 
     var body: some View {
         Form {
+            Section {
+                VStack(spacing: 10) {
+                    Image("GlassStoreLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 220, maxHeight: 180)
+                        .accessibilityLabel("GlassStore logo")
+
+                    Text("GlassStore")
+                        .font(.title2.bold())
+
+                    Text("Sign in with your Apple ID")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .listRowBackground(Color.clear)
+            }
+
             switch store.authState {
             case .signedIn(let account, let team):
                 Section {
                     LabeledContent("Account", value: account)
+
                     if let team {
                         LabeledContent("Team", value: team)
                     }
@@ -23,7 +45,10 @@ struct AppleIDView: View {
                 }
 
                 Section {
-                    NavigationLink("Apple ID signing") { AppleSigningView() }
+                    NavigationLink("Apple ID signing") {
+                        AppleSigningView()
+                    }
+
                     Button("Sign out", role: .destructive) {
                         store.signOut()
                     }
@@ -32,6 +57,7 @@ struct AppleIDView: View {
             case .awaitingCode(let pendingEmail, let hint):
                 Section {
                     Text("Apple sent a verification code for \(pendingEmail).")
+
                     if let hint {
                         Text(hint)
                             .font(.caption)
@@ -45,7 +71,9 @@ struct AppleIDView: View {
                         .textContentType(.oneTimeCode)
 
                     Button(isWorking ? "Verifying…" : "Verify") {
-                        Task { await submitCode() }
+                        Task {
+                            await submitCode()
+                        }
                     }
                     .disabled(isWorking || code.count < 4)
                 }
@@ -69,9 +97,15 @@ struct AppleIDView: View {
                         .textContentType(.password)
 
                     Button(isWorking ? "Signing in…" : "Sign in") {
-                        Task { await signIn() }
+                        Task {
+                            await signIn()
+                        }
                     }
-                    .disabled(isWorking || email.isEmpty || password.isEmpty)
+                    .disabled(
+                        isWorking ||
+                        email.isEmpty ||
+                        password.isEmpty
+                    )
                 } header: {
                     Text("Apple ID")
                 } footer: {
@@ -80,17 +114,25 @@ struct AppleIDView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background { GlassBackdrop().ignoresSafeArea() }
+        .background {
+            GlassBackdrop().ignoresSafeArea()
+        }
         .navigationTitle("Apple ID")
         .navigationBarTitleDisplayMode(.inline)
         .alert(
             "Sign-in failed",
             isPresented: Binding(
                 get: { errorText != nil },
-                set: { if !$0 { errorText = nil } }
+                set: {
+                    if !$0 {
+                        errorText = nil
+                    }
+                }
             ),
             actions: {
-                Button("OK", role: .cancel) { errorText = nil }
+                Button("OK", role: .cancel) {
+                    errorText = nil
+                }
             },
             message: {
                 Text(errorText ?? "")
@@ -101,8 +143,12 @@ struct AppleIDView: View {
     private func signIn() async {
         isWorking = true
         defer { isWorking = false }
+
         do {
-            try await store.signIn(email: email, password: password)
+            try await store.signIn(
+                email: email,
+                password: password
+            )
             password = ""
         } catch {
             errorText = error.localizedDescription
@@ -112,6 +158,7 @@ struct AppleIDView: View {
     private func submitCode() async {
         isWorking = true
         defer { isWorking = false }
+
         do {
             try await store.submitCode(code)
             code = ""
