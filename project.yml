@@ -4,7 +4,7 @@ options:
   bundleIdPrefix: com.illia
   # Match the minimum used by the pinned idevice SDK's native objects.
   deploymentTarget:
-    iOS: "26.5"
+    iOS: "16.0"
   createIntermediateGroups: true
   groupSortPosition: top
 
@@ -33,7 +33,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: GlassStore
+      - path: GlassStoreAI
     dependencies:
       - package: Zsign
         product: Zsign
@@ -59,9 +59,9 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_EMIT_LOC_STRINGS: YES
     info:
-      path: GlassStore/Info.plist
+      path: GlassStoreAI/Info.plist
       properties:
-        CFBundleDisplayName: GlassStore
+        CFBundleDisplayName: GlassStore AI
         CFBundleName: GlassStore
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
