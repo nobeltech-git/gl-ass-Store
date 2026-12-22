@@ -7,6 +7,8 @@ struct PairingView: View {
     @State private var text = ""
     @State private var showImporter = false
     @State private var errorText: String?
+    @State private var exportDocument: ExportDocument?
+    @State private var showExporter = false
 
     var body: some View {
         Form {
@@ -53,16 +55,38 @@ struct PairingView: View {
                 }
 
                 if store.pairingSummary != nil {
+                    Button {
+                        do {
+                            exportDocument = ExportDocument(data: try PairingStore.exportData())
+                            showExporter = true
+                        } catch {
+                            errorText = error.localizedDescription
+                        }
+                    } label: {
+                        Label("Export pairing file", systemImage: "square.and.arrow.up")
+                    }
+
                     Button("Forget pairing", role: .destructive) {
                         store.forgetPairing()
                     }
                 }
+            } footer: {
+                Text("An exported record contains private keys and can allow access to your device. Save it somewhere private.")
             }
         }
         .scrollContentBackground(.hidden)
         .background { GlassBackdrop().ignoresSafeArea() }
         .navigationTitle("Pairing")
         .navigationBarTitleDisplayMode(.inline)
+        .fileExporter(
+            isPresented: $showExporter,
+            document: exportDocument,
+            contentType: .data,
+            defaultFilename: "GlassStore.mobiledevicepairing"
+        ) { result in
+            exportDocument = nil
+            if case .failure(let error) = result { errorText = error.localizedDescription }
+        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.data, .xml, .propertyList]
@@ -75,7 +99,7 @@ struct PairingView: View {
             }
         }
         .alert(
-            "Import failed",
+            "Pairing file error",
             isPresented: Binding(
                 get: { errorText != nil },
                 set: { if !$0 { errorText = nil } }

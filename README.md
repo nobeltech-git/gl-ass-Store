@@ -3,6 +3,38 @@
 A Liquid Glass, AltStore-compatible app store for **iOS 26 / 27**, built entirely on
 GitHub Actions. Two tabs: **Home** and **Settings**.
 
+### Local signing, exports and discovery
+
+- **Apple ID signing:** sign in under Settings → Apple ID, including 2FA, then
+  open **Apple ID signing**, select your developer team and confirm the hardware
+  UDID. Tap **Set up Apple ID signing** to request a development certificate and
+  register the device. Only the CSR is uploaded; the private key stays in the
+  Keychain. Existing certificates are not automatically revoked.
+- **Settings → Local IPA signing:** choose **Apple ID** or **Imported certificate**.
+  The latter accepts your own `.p12` (including its private key), password and
+  matching `.mobileprovision`. Credentials live in the device Keychain.
+- Choose an IPA in that screen, or select a signing method on an app detail page.
+  **Export signed IPA** opens the share sheet, including Save to Files. Exports
+  are cached for seven days and may be evicted by iOS earlier.
+- Apple ID signing reuses its retained certificate, registers an app-specific
+  bundle ID (`<original>.gs.<team-id>`) and downloads a matching profile. A pending
+  key/CSR and any issued response are kept for recovery after failures. Certificate
+  quotas are reported without deleting other tools' certificates.
+- Signing does **not** install the result. Use a compatible installer. Profiles
+  must match the app's bundle identifier, certificate, capabilities and target
+  device. Special capabilities may need additional support; extensions/nested
+  apps currently need SideStore or AltStore because they need separate profiles.
+- **Settings → Pairing record → Export pairing file** exports the original
+  imported bytes, including optional fields, as `.mobiledevicepairing`. Treat this
+  file as a secret: it contains private keys and device-pairing credentials.
+- Light/dark backgrounds follow the device appearance automatically. Credits in
+  Settings include Kyrri and Nobel Tech with bundled GitHub avatars and links.
+- Recommended sources are opt-in: Orbyte (`https://as.orbyte.fun/source.json`),
+  AltStore, UTM, DolphiniOS and Provenance. Publisher feeds were checked in
+  December 2026. Orbyte feeds without `identifier` and legacy source version
+  fields are supported. Other recommendations come from the
+  [AltStore source list](https://faq.altstore.io/altstore-classic/trusted-sources).
+
 > Read [What is real](#what-is-real) before installing. Two things work with no
 > certificate at all (browsing + LiveContainer hand-off). Apple ID sign-in now uses
 > Apple's Grand Slam SRP flow (the old `idmsa` web sign-in endpoint was retired by
@@ -27,19 +59,26 @@ GitHub Actions. Two tabs: **Home** and **Settings**.
 | **Pairing record import** (paste XML or pick `.mobiledevicepairing`) | ✅ | plist validation + Keychain |
 | **Device UDID** | ✅ | MobileGestalt `UniqueDeviceID` |
 | **Apple ID sign-in + 2FA + teams** | ⚠️ implemented, untested on a real account | Grand Slam SRP (`gsa.apple.com`) → 2FA verify → encrypted app token → teams |
+| **Apple ID provisioning** | ⚠️ implemented; tested with mocked Apple responses | CSR/certificate, device registration, app ID, profile download, Keychain recovery; real-account validation still needed |
 | **Local dev tunnel** | ⚠️ plumbing only | `NETunnelProviderManager` wrapper; needs the Network Extension target + `packet-tunnel-provider` entitlement |
-| Signing an IPA yourself / installing through `installd` | ❌ | that is what SideStore/AltStore do for you in the hand-off above |
+| Sign and export an IPA locally | ✅ implemented | Zsign + Apple ID provisioning or imported `.p12`/profile; real-device validation still needed |
+| Install directly through `installd` | ❌ | use a compatible installer after exporting, or the existing hand-off |
 
-### Why the tunnel and self-signing are marked ⚠️ / ❌
+### Provisioning and installation limitations
 
 - A loopback tunnel is an **app extension** that needs
   `com.apple.developer.networking.networkextension` = `packet-tunnel-provider`.
   Free Apple IDs cannot sign that entitlement. SideStore ships its app signed with it.
   `TunnelManager` already loads/creates `NETunnelProviderManager` profiles and
   starts/stops them; add the extension target and it goes live with no UI changes.
-- A real signer needs: certificate request + device registration (`developerservices2`),
-  stitched-entitlement re-signing with a patched `ldid`, then upload over the tunnel.
-  Until then GlassStore hands the same `.ipa` to SideStore/AltStore, which do exactly that.
+- Apple ID provisioning uses private developer-service endpoints. Apple can
+  change them or enforce account, device, certificate and app-ID quotas. Free
+  profiles expire quickly; sign again to obtain an updated profile. Session
+  expiration requires signing in again. This flow has not been exercised on a
+  live account. Direct installation still needs a functioning device transport.
+- The developer-request shapes are checked against the public
+  [AltSign developer client](https://github.com/rileytestut/AltSign/blob/master/AltSign/Apple%20API/ALTAppleAPI.m).
+  No Apple credentials or certificates are included in this repository.
 
 ### Apple ID sign-in caveat
 
@@ -122,9 +161,42 @@ GlassStore/
 .github/workflows/build.yml     macos-15-intel → unsigned .ipa
 ```
 
+## Local development and tests
+
+Requires Xcode with an iOS SDK and XcodeGen (`brew install xcodegen`). Select
+Xcode via `DEVELOPER_DIR` if command line tools are currently selected.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+python3 scripts/generate-test-fixtures.py
+xcodegen generate
+xcodebuild -project GlassStore.xcodeproj -scheme GlassStore \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test
+```
+
+Use an installed simulator name on your Mac. Tests generate a synthetic,
+self-signed identity valid for two days; it is never suitable for installing apps
+on a real device. They exercise signing failure handling, profile embedding,
+certificate/profile validation, unsafe archive rejection, source compatibility
+and pairing export. Apple provisioning tests use an in-memory server and exercise
+certificate recovery/reuse, app/device registration, profile matching, quota
+failures, and CSR/PKCS#12 interoperability with iOS Security. Successful live
+Apple ID provisioning, certificate signing and device installation must
+still be tested with a genuine supported Apple-issued identity and profile.
+Zsign is vendored at a pinned upstream revision with a provisioning-file packaging
+fix documented in `Vendor/Zsign/UPSTREAM.md`. ZIPFoundation and OpenSSL are pinned
+to releases in `project.yml`.
+Their license notices are bundled and accessible from Credits.
+
+Package unsigned builds with `python3 scripts/package-ipa.py path/to/GlassStore.app
+GlassStore-unsigned.ipa` (on one line). This preserves executable bits and makes
+bundled files owner-writable, including SwiftPM's otherwise read-only OpenSSL
+binary, so sideloaders can re-sign the extracted app.
+
 ## Safety
 
 - Sideloading violates App Store rules, not the law — but this app uses private APIs and
   can never ship there.
 - Use an Apple ID you can afford to lose; automated signing abuse gets accounts flagged.
-- Treat every source as untrusted: GlassStore only parses its JSON and opens its URLs.
+- Treat sources as untrusted. Check publishers and download URLs before signing
+  an app with your certificate.

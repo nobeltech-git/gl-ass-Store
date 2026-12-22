@@ -73,7 +73,9 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode project
-        run: xcodegen generate --spec project.yml
+        run: |
+          python3 scripts/generate-test-fixtures.py
+          xcodegen generate --spec project.yml
 
       - name: Build (unsigned)
         env:
@@ -94,13 +96,35 @@ jobs:
             ENABLE_BITCODE=NO \
             clean build
 
+      - name: Test signing and exports in Simulator
+        env:
+          DEPLOYMENT_TARGET: ${{ steps.toolchain.outputs.deployment_target }}
+        run: |
+          set -euo pipefail
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d["udid"] for runtime, entries in devices.items() if "iOS" in runtime for d in entries if "iPhone" in d["name"]]
+          if not phones:
+              sys.exit("No iPhone simulator is installed")
+          print(phones[0])')
+          xcodebuild \
+            -project GlassStore.xcodeproj \
+            -scheme GlassStore \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build-tests \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=- \
+            test
+
       - name: Package unsigned .ipa
         run: |
           APP="build/Build/Products/Release-iphoneos/GlassStore.app"
           test -d "$APP" || { echo "::error::No .app produced"; exit 1; }
-          mkdir -p Payload
-          cp -R "$APP" Payload/
-          /usr/bin/zip -qry GlassStore-unsigned.ipa Payload
+          python3 scripts/package-ipa.py "$APP" GlassStore-unsigned.ipa
           ls -lh GlassStore-unsigned.ipa
 
       - name: Summary

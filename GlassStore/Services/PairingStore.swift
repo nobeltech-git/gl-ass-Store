@@ -21,9 +21,12 @@ struct PairingRecord: Sendable, Equatable {
 enum PairingError: LocalizedError, Equatable {
     case notAPlist
     case missingKeys([String])
+    case noRecord
 
     var errorDescription: String? {
         switch self {
+        case .noRecord:
+            "Import a pairing record before exporting it."
         case .notAPlist:
             "That is not a pairing record. Expected the XML from a .mobiledevicepairing file."
         case .missingKeys(let keys):
@@ -65,6 +68,13 @@ enum PairingStore {
 
     static func clear() {
         Keychain.delete(account: account)
+    }
+
+    /// Return the original bytes, preserving optional lockdown fields too.
+    static func exportData() throws -> Data {
+        guard let data = Keychain.load(account: account) else { throw PairingError.noRecord }
+        _ = try parse(data)
+        return data
     }
 
     private static func parse(_ data: Data) throws -> PairingRecord {

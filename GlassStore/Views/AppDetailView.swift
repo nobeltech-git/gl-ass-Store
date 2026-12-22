@@ -7,6 +7,9 @@ struct AppDetailView: View {
     @State private var target: InstallTarget = .browser
     @State private var isInstalling = false
     @State private var errorText: String?
+    @State private var isSigning = false
+    @State private var signedIPA: URL?
+    @State private var signingMethod: SigningMethod = .appleID
 
     var body: some View {
         List {
@@ -59,6 +62,36 @@ struct AppDetailView: View {
             }
 
             Section {
+                Picker("Sign with", selection: $signingMethod) {
+                    ForEach(SigningMethod.allCases) { method in
+                        Text(method.rawValue).tag(method)
+                    }
+                }
+                .disabled(isSigning)
+                Button {
+                    Task { await sign() }
+                } label: {
+                    if isSigning {
+                        ProgressView("Downloading and signing…")
+                    } else {
+                        Label("Sign with \(signingMethod.rawValue)", systemImage: "signature")
+                    }
+                }
+                .disabled(isSigning || app.latest?.downloadURL == nil)
+
+                if let signedIPA {
+                    ShareLink(item: signedIPA) {
+                        Label("Export signed IPA", systemImage: "square.and.arrow.up")
+                    }
+                }
+                NavigationLink("Signing setup") { SigningView() }
+            } header: {
+                Text("Local signing")
+            } footer: {
+                Text("Apple ID signing provisions this app for your selected team and device. An imported certificate uses its saved profile. Export the signed IPA to install with a compatible tool.")
+            }
+
+            Section {
                 Button {
                     Task { await store.refresh(app: app) }
                 } label: {
@@ -103,7 +136,7 @@ struct AppDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { target = store.availableTargets.first ?? .browser }
         .alert(
-            "Install failed",
+            "App action failed",
             isPresented: Binding(
                 get: { errorText != nil },
                 set: { if !$0 { errorText = nil } }
@@ -138,5 +171,24 @@ struct AppDetailView: View {
         } catch {
             errorText = error.localizedDescription
         }
+    }
+
+    private func sign() async {
+        guard let download = app.latest?.downloadURL else { return }
+        isSigning = true
+        signedIPA = nil
+        defer { isSigning = false }
+        do {
+            let identity: SigningIdentitySource
+            switch signingMethod {
+            case .appleID: identity = .appleID(try await store.appleSigningContext())
+            case .certificate:
+                guard let credentials = SigningCredentialStore.load() else {
+                    throw SigningError.message("Open Signing setup and import your certificate and provisioning profile first.")
+                }
+                identity = .imported(credentials)
+            }
+            signedIPA = try await IPASigner.shared.sign(downloadURL: download, identity: identity)
+        } catch { errorText = error.localizedDescription }
     }
 }

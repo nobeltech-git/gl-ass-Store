@@ -116,6 +116,8 @@ extension View {
 /// Ambient background the glass refracts. A mesh gradient reads much better
 /// under Liquid Glass than a flat fill.
 struct GlassBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         MeshGradient(
             width: 3,
@@ -125,7 +127,7 @@ struct GlassBackdrop: View {
                 [0.0, 0.5], [0.55, 0.45], [1.0, 0.5],
                 [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
             ],
-            colors: [
+            colors: colorScheme == .dark ? [
                 Color(red: 0.10, green: 0.13, blue: 0.32),
                 Color(red: 0.16, green: 0.10, blue: 0.36),
                 Color(red: 0.05, green: 0.16, blue: 0.30),
@@ -135,6 +137,16 @@ struct GlassBackdrop: View {
                 Color(red: 0.06, green: 0.10, blue: 0.24),
                 Color(red: 0.14, green: 0.16, blue: 0.38),
                 Color(red: 0.22, green: 0.10, blue: 0.28)
+            ] : [
+                Color(red: 0.91, green: 0.94, blue: 1.00),
+                Color(red: 0.95, green: 0.91, blue: 1.00),
+                Color(red: 0.88, green: 0.95, blue: 1.00),
+                Color(red: 0.93, green: 0.88, blue: 0.99),
+                Color(red: 0.88, green: 0.93, blue: 1.00),
+                Color(red: 1.00, green: 0.91, blue: 0.96),
+                Color(red: 0.93, green: 0.96, blue: 1.00),
+                Color(red: 0.92, green: 0.92, blue: 1.00),
+                Color(red: 0.96, green: 0.91, blue: 0.98)
             ]
         )
         .ignoresSafeArea()

@@ -45,7 +45,7 @@ struct StoreVersion: Identifiable, Hashable, Sendable {
 /// Spec: https://github.com/altstoreio/AltStore/wiki/Source-JSON-Format
 struct SourceDocument: Decodable {
     let name: String
-    let identifier: String
+    let identifier: String?
     let apps: [App]
 
     struct App: Decodable {
@@ -57,6 +57,11 @@ struct SourceDocument: Decodable {
         let iconURL: String?
         let tintColor: String?
         let versions: [Version]?
+        // Older sources keep the current release directly on the app.
+        let version: String?
+        let versionDate: String?
+        let downloadURL: String?
+        let size: Int?
     }
 
     struct Version: Decodable {
@@ -70,7 +75,10 @@ struct SourceDocument: Decodable {
 extension SourceDocument {
     func asStoreSource(at url: URL) -> StoreSource {
         let mapped = apps.map { app in
-            let builds = (app.versions ?? []).map { version in
+            let releases = app.versions ?? app.version.map {
+                [Version(version: $0, date: app.versionDate, downloadURL: app.downloadURL, size: app.size)]
+            } ?? []
+            let builds = releases.map { version in
                 StoreVersion(
                     id: version.version,
                     version: version.version,
@@ -94,7 +102,7 @@ extension SourceDocument {
         }
 
         return StoreSource(
-            id: identifier,
+            id: identifier ?? url.absoluteString,
             name: name,
             url: url,
             apps: mapped.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

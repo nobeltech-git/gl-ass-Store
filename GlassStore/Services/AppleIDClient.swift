@@ -230,28 +230,7 @@ enum AppleAuthService {
             throw AppleAuthError.unexpected("Could not encode the team request.")
         }
 
-        let raw = rawAnisetteHeaders(anisette)
-        let locale = raw["X-Apple-Locale"] ?? "en_US"
-        let headers: [String: String] = [
-            "Content-Type": "text/x-xml-plist",
-            "User-Agent": AppleAuthConfig.developerUserAgent,
-            "Accept": "text/x-xml-plist",
-            "Accept-Language": "en-us",
-            "X-Apple-App-Info": AppleAuthConfig.grandSlamAuthApp,
-            "X-Xcode-Version": AppleAuthConfig.xcodeVersion,
-            "X-Apple-I-Identity-Id": session.dsid,
-            "X-Apple-GS-Token": session.authToken,
-            "X-Apple-I-MD-M": raw["X-Apple-I-MD-M"] ?? "",
-            "X-Apple-I-MD": raw["X-Apple-I-MD"] ?? "",
-            "X-Apple-I-MD-LU": raw["X-Apple-I-MD-LU"] ?? AppleAuthConfig.fallbackLocalUserID,
-            "X-Apple-I-MD-RINFO": raw["X-Apple-I-MD-RINFO"] ?? "",
-            "X-Mme-Device-Id": raw["X-Mme-Device-Id"] ?? AppleAuthConfig.fallbackDeviceID,
-            "X-MMe-Client-Info": raw["X-MMe-Client-Info"] ?? AppleAuthConfig.fallbackClientInfo,
-            "X-Apple-I-Client-Time": raw["X-Apple-I-Client-Time"] ?? AnisetteData.clientTime,
-            "X-Apple-Locale": locale,
-            "X-Apple-I-Locale": raw["X-Apple-I-Locale"] ?? locale,
-            "X-Apple-I-TimeZone": raw["X-Apple-I-TimeZone"] ?? "UTC"
-        ]
+        let headers = developerHeaders(session: session, anisette: anisette)
 
         var request = URLRequest(url: AppleAuthConfig.teamsURL)
         request.httpMethod = "POST"
@@ -303,6 +282,31 @@ enum AppleAuthService {
             }
             return DeveloperTeam(teamID: id, name: name, type: type)
         }
+    }
+
+    static func developerHeaders(session: AppleSession, anisette: AnisetteData) -> [String: String] {
+        let raw = rawAnisetteHeaders(anisette)
+        let locale = raw["X-Apple-Locale"] ?? "en_US"
+        return [
+            "Content-Type": "text/x-xml-plist",
+            "User-Agent": AppleAuthConfig.developerUserAgent,
+            "Accept": "text/x-xml-plist",
+            "Accept-Language": "en-us",
+            "X-Apple-App-Info": AppleAuthConfig.grandSlamAuthApp,
+            "X-Xcode-Version": AppleAuthConfig.xcodeVersion,
+            "X-Apple-I-Identity-Id": session.dsid,
+            "X-Apple-GS-Token": session.authToken,
+            "X-Apple-I-MD-M": raw["X-Apple-I-MD-M"] ?? "",
+            "X-Apple-I-MD": raw["X-Apple-I-MD"] ?? "",
+            "X-Apple-I-MD-LU": raw["X-Apple-I-MD-LU"] ?? AppleAuthConfig.fallbackLocalUserID,
+            "X-Apple-I-MD-RINFO": raw["X-Apple-I-MD-RINFO"] ?? "",
+            "X-Mme-Device-Id": raw["X-Mme-Device-Id"] ?? AppleAuthConfig.fallbackDeviceID,
+            "X-MMe-Client-Info": raw["X-MMe-Client-Info"] ?? AppleAuthConfig.fallbackClientInfo,
+            "X-Apple-I-Client-Time": raw["X-Apple-I-Client-Time"] ?? AnisetteData.clientTime,
+            "X-Apple-Locale": locale,
+            "X-Apple-I-Locale": raw["X-Apple-I-Locale"] ?? locale,
+            "X-Apple-I-TimeZone": raw["X-Apple-I-TimeZone"] ?? "UTC"
+        ]
     }
 
     // MARK: - SRP handshake

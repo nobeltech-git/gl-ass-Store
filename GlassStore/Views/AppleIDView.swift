@@ -23,6 +23,7 @@ struct AppleIDView: View {
                 }
 
                 Section {
+                    NavigationLink("Apple ID signing") { AppleSigningView() }
                     Button("Sign out", role: .destructive) {
                         store.signOut()
                     }

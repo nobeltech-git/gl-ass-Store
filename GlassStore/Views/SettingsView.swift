@@ -11,6 +11,17 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink {
+                        AppleSigningView()
+                    } label: {
+                        Label("Apple ID signing", systemImage: "person.badge.key.fill")
+                    }
+                    NavigationLink {
+                        SigningView()
+                    } label: {
+                        Label("Local IPA signing", systemImage: "signature")
+                    }
+
+                    NavigationLink {
                         AppleIDView()
                     } label: {
                         LabeledContent("Apple ID") {
@@ -36,7 +47,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Signing")
                 } footer: {
-                    Text("Apple ID, anisette and a pairing record are what a signer needs. GlassStore stores them in the Keychain and never sends them anywhere except Apple.")
+                    Text("Sign with your Apple ID or an imported certificate. Signing keys, sessions and pairing records stay in the Keychain. Apple ID signing requests certificates and profiles directly from Apple.")
                 }
 
                 Section {
@@ -121,6 +132,7 @@ struct SettingsView: View {
                 }
 
                 Section("About") {
+                    NavigationLink("Credits") { CreditsView() }
                     LabeledContent("Version", value: Bundle.main.shortVersion)
                     Text("GlassStore can never ship on the App Store: it reads installed apps through LSApplicationWorkspace.")
                         .font(.caption)

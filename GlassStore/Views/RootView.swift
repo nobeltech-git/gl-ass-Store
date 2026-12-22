@@ -22,7 +22,7 @@ struct RootView: View {
                 }
             }
             .collapsibleTabBar()
-            .tint(.white)
+            .tint(.accentColor)
         }
         .task {
             await store.start()

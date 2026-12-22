@@ -5,3 +5,5 @@ DerivedData/
 *.xcworkspace/
 *.ipa
 GlassStore/Info.plist
+Tests/Fixtures/synthetic.*
+Tests/Fixtures/FixtureExecutable

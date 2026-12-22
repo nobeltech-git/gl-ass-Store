@@ -24,7 +24,9 @@ enum Keychain {
             kSecAttrAccount as String: account
         ]
 
-        SecItemDelete(base as CFDictionary)
+        let updated = SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updated == errSecSuccess { return }
+        guard updated == errSecItemNotFound else { throw Failure.status(updated) }
 
         var attributes = base
         attributes[kSecValueData as String] = data

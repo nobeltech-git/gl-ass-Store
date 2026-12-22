@@ -38,6 +38,8 @@ final class StoreModel {
     var authState: AuthState = .signedOut
     var anisetteStatus = "Not checked"
     var pairingSummary: String?
+    private(set) var developerTeams: [DeveloperTeam] = []
+    var appleSigningStatus = "Not set up"
 
     private var pending: PendingAppleSession?
 
@@ -120,6 +122,7 @@ final class StoreModel {
 
     /// Called once when the home screen appears.
     func start() async {
+        await IPASigner.shared.removeAbandonedWork()
         restoreAuth()
         if let record = PairingStore.load() {
             pairingSummary = "Paired · host \(record.shortHostID)…"
@@ -243,7 +246,7 @@ final class StoreModel {
         switch outcome {
         case .signedIn(let session):
             let team = try? await teamName(session: session, anisette: anisette)
-            save(session)
+            try save(session)
             pending = nil
             authState = .signedIn(account: session.account, team: team)
 
@@ -258,7 +261,7 @@ final class StoreModel {
         let anisette = try await fetchAnisette()
         let session = try await AppleAuthService.verifyTwoFactor(code: code, pending: pending, anisette: anisette)
         let team = try? await teamName(session: session, anisette: anisette)
-        save(session)
+        try save(session)
         self.pending = nil
         authState = .signedIn(account: session.account, team: team)
     }
@@ -270,6 +273,8 @@ final class StoreModel {
 
     func signOut() {
         Keychain.delete(account: Self.sessionAccount)
+        developerTeams = []
+        appleSigningStatus = "Not set up"
         pending = nil
         authState = .signedOut
     }
@@ -277,12 +282,77 @@ final class StoreModel {
     private func teamName(session: AppleSession, anisette: AnisetteData) async throws -> String? {
         guard !session.authToken.isEmpty else { return nil }
         let teams = try await AppleAuthService.teams(session: session, anisette: anisette)
+        developerTeams = teams
+        if teams.count == 1, let only = teams.first {
+            defaults.set(only.teamID, forKey: "signingTeam.\(session.dsid)")
+        }
         return teams.first?.name
     }
 
-    private func save(_ session: AppleSession) {
-        guard let data = try? JSONEncoder().encode(session) else { return }
-        try? Keychain.save(data, account: Self.sessionAccount)
+    private func save(_ session: AppleSession) throws {
+        try Keychain.save(JSONEncoder().encode(session), account: Self.sessionAccount)
+    }
+
+    private func storedSession() throws -> AppleSession {
+        guard let data = Keychain.load(account: Self.sessionAccount),
+              let session = try? JSONDecoder().decode(AppleSession.self, from: data) else {
+            throw AppleDeveloperError.message("Sign in with your Apple ID first.")
+        }
+        return session
+    }
+
+    var signingTeamID: String {
+        guard let session = try? storedSession() else { return "" }
+        return defaults.string(forKey: "signingTeam.\(session.dsid)") ?? ""
+    }
+
+    var registrationUDID: String {
+        defaults.string(forKey: "signingDeviceUDID") ?? deviceUDID ?? ""
+    }
+
+    func loadSigningTeams() async throws {
+        let session = try storedSession()
+        _ = try await teamName(session: session, anisette: fetchAnisette())
+        appleSigningStatus = await AppleSigningService.shared.hasIdentity(dsid: session.dsid, teamID: signingTeamID)
+            ? "Certificate ready" : "Not set up"
+    }
+
+    func configureAppleSigning(teamID: String, udid: String) throws {
+        guard developerTeams.contains(where: { $0.teamID == teamID }) else {
+            throw AppleDeveloperError.message("Choose a developer team from this Apple ID.")
+        }
+        let device = udid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard AppleSigningService.validUDID(device) else {
+            throw AppleDeveloperError.message("Enter the hardware UDID from Finder or your device-management tool.")
+        }
+        let session = try storedSession()
+        defaults.set(teamID, forKey: "signingTeam.\(session.dsid)")
+        defaults.set(device, forKey: "signingDeviceUDID")
+    }
+
+    func appleSigningContext() async throws -> AppleSigningContext {
+        let session = try storedSession()
+        let anisette = try await fetchAnisette()
+        let teams = try await AppleAuthService.teams(session: session, anisette: anisette)
+        guard teams.contains(where: { $0.teamID == signingTeamID }) else {
+            throw AppleDeveloperError.message("Open Apple ID signing settings and select a developer team.")
+        }
+        let server = anisetteServer
+        let client = AppleDeveloperClient(session: session, anisette: anisette,
+            anisetteProvider: { try await AnisetteClient.fetch(server: server) })
+        return AppleSigningContext(client: client,
+            teamID: signingTeamID, deviceUDID: registrationUDID, deviceName: DeviceInfo.name)
+    }
+
+    func prepareAppleSigning() async throws {
+        appleSigningStatus = "Requesting certificate and registering device…"
+        do {
+            try await AppleSigningService.shared.prepare(context: appleSigningContext())
+            appleSigningStatus = "Certificate ready"
+        } catch {
+            appleSigningStatus = "Setup failed"
+            throw error
+        }
     }
 
     private func restoreAuth() {

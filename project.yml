@@ -11,6 +11,16 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 
+packages:
+  Zsign:
+    path: Vendor/Zsign
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    exactVersion: 0.9.20
+  OpenSSL:
+    url: https://github.com/krzyzanowskim/OpenSSL
+    exactVersion: 3.6.5000
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -27,6 +37,10 @@ targets:
     platform: iOS
     sources:
       - path: GlassStore
+    dependencies:
+      - package: Zsign
+        product: Zsign
+      - package: ZIPFoundation
     settings:
       base:
         PRODUCT_NAME: GlassStore
@@ -46,6 +60,7 @@ targets:
         CFBundleDisplayName: GlassStore
         CFBundleName: GlassStore
         LSRequiresIPhoneOS: true
+        UIFileSharingEnabled: false
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities:
           - arm64
@@ -64,6 +79,24 @@ targets:
           - sidestore
           - altstore
 
+  GlassStoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+        excludes: [Fixtures]
+      - path: Tests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: GlassStore
+      - package: ZIPFoundation
+      - package: Zsign
+        product: Zsign
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   GlassStore:
     build:
@@ -71,5 +104,8 @@ schemes:
         GlassStore: all
     run:
       config: Debug
+    test:
+      targets:
+        - GlassStoreTests
     archive:
       config: Release

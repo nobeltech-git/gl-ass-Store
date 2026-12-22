@@ -37,6 +37,43 @@ struct SourcesView: View {
                     Label("Add source", systemImage: "plus.circle.fill")
                 }
             }
+
+            Section {
+                ForEach(RecommendedSource.all) { recommendation in
+                    let added = store.sources.contains { $0.url == recommendation.url }
+                    let loading = store.loadingSourceIDs.contains(recommendation.id)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(recommendation.name).font(.headline)
+                                Text(recommendation.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if loading {
+                                ProgressView()
+                            } else {
+                                Button(added ? "Added" : "Add") {
+                                    Task { await store.addSource(recommendation.id) }
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(added)
+                                .accessibilityLabel("\(added ? "Added" : "Add") \(recommendation.name)")
+                            }
+                        }
+                        Text(recommendation.url.absoluteString)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    .padding(.vertical, 4)
+                }
+            } header: {
+                Text("Recommended sources")
+            } footer: {
+                Text("Sources are maintained by their publishers. Review each app’s requirements before installing; some need JIT or additional setup.")
+            }
         }
         .scrollContentBackground(.hidden)
         .background { GlassBackdrop().ignoresSafeArea() }
@@ -74,7 +111,7 @@ private struct SourceRow: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .background(.white.opacity(0.10), in: Capsule())
+                    .background(.primary.opacity(0.06), in: Capsule())
             }
             Text(source.url.absoluteString)
                 .font(.caption2.monospaced())
