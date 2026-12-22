@@ -1,0 +1,75 @@
+name: GlassStore
+
+options:
+  bundleIdPrefix: com.illia
+  # iOS 26 is the floor: that is where Liquid Glass (glassEffect, .glass button
+  # styles, glass tab bars) exists. An app built with the iOS 27 SDK and this
+  # deployment target runs fine on iOS 27 and later -- see README "iOS 27".
+  # Want iOS 27 ONLY (drops iOS 26 devices)? Change "26.0" to "27.0".
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    ENABLE_MODULE_VERIFIER: NO
+
+targets:
+  GlassStore:
+    type: application
+    platform: iOS
+    sources:
+      - path: GlassStore
+    settings:
+      base:
+        PRODUCT_NAME: GlassStore
+        PRODUCT_BUNDLE_IDENTIFIER: com.illia.glassstore
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Config/GlassStore.entitlements
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_EMIT_LOC_STRINGS: YES
+    info:
+      path: GlassStore/Info.plist
+      properties:
+        CFBundleDisplayName: GlassStore
+        CFBundleName: GlassStore
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities:
+          - arm64
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        ITSAppUsesNonExemptEncryption: false
+        # Many community sources are served over plain HTTP. Remove this once
+        # every source you care about is HTTPS.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        # Needed so canOpenURL() can detect the install hand-off targets.
+        LSApplicationQueriesSchemes:
+          - livecontainer
+          - sidestore
+          - altstore
+
+schemes:
+  GlassStore:
+    build:
+      targets:
+        GlassStore: all
+    run:
+      config: Debug
+    archive:
+      config: Release
