@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     # Xcode 27 includes SDKs and Simulator runtimes newer than the native SDK floor.
-    runs-on: xcode-26
+    runs-on: macos-26
     timeout-minutes: 60
 
     steps:
