@@ -2,9 +2,9 @@ name: GlassStore
 
 options:
   bundleIdPrefix: com.illia
-  # Match the minimum used by the pinned idevice SDK's native objects.
+  # Minimum matches the pinned idevice SDK (iOS 26.5).
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "26.5"
   createIntermediateGroups: true
   groupSortPosition: top
 

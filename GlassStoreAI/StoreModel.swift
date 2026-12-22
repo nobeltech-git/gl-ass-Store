@@ -14,9 +14,9 @@ enum AuthState: Equatable, Sendable {
 }
 
 struct Integrations: Sendable, Equatable {
-    @Published var liveContainer = false
-    @Published var sideStore = false
-    @Published var altStore = false
+    var liveContainer = false
+    var sideStore = false
+    var altStore = false
 }
 
 @MainActor
