@@ -1,0 +1,125 @@
+name: Build GlassStore
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # ---------------------------------------------------------------------
+    # Builds on GitHub's Intel macOS 15 runner.
+    #
+    # Why macos-15-intel and not macos-15: the arm64 macos-15 pool is heavily
+    # contended (jobs sit "Queued" for a long time) and has half the RAM, which
+    # showed up as exit code 137 / SIGKILL during the build. The Intel runner
+    # has 14 GB and starts almost immediately.
+    #
+    # What to expect, depending on which Xcode the runner image ships:
+    #
+    #   Xcode 16.x (Swift 6.0/6.1, iOS 18 SDK)
+    #       -> builds the frosted-material fallback UI, deployment target 18.0
+    #          (no Liquid Glass: those symbols do not exist in this SDK)
+    #
+    #   Xcode 26/27 (Swift 6.2+, iOS 26/27 SDK), if the image includes it
+    #       -> builds the full Liquid Glass UI, deployment target 26.0
+    #
+    # The step below picks the newest installed Xcode, reads the iOS SDK
+    # version, and tells the build which deployment target to use. Nothing
+    # fails on an old SDK; the app just loses the Liquid Glass layer.
+    # ---------------------------------------------------------------------
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest installed Xcode and detect SDK
+        id: toolchain
+        run: |
+          set -euo pipefail
+
+          echo "Installed Xcodes:"
+          ls -1d /Applications/Xcode*.app 2>/dev/null || true
+
+          NEWEST=$(ls -1d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "${NEWEST:-}" ]; then
+            echo "Selecting $NEWEST"
+            sudo xcode-select -s "$NEWEST/Contents/Developer"
+          fi
+
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          MAJOR=${SDK%%.*}
+          echo "iOS SDK: $SDK"
+
+          echo "sdk=$SDK" >> "$GITHUB_OUTPUT"
+          if [ "$MAJOR" -ge 26 ]; then
+            echo "deployment_target=26.0" >> "$GITHUB_OUTPUT"
+            echo "glass=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "deployment_target=18.0" >> "$GITHUB_OUTPUT"
+            echo "glass=off" >> "$GITHUB_OUTPUT"
+            echo "::warning::iOS SDK $SDK is older than 26. Liquid Glass needs Swift 6.2+ (Xcode 26+). Building the frosted fallback UI with deployment target 18.0."
+          fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build (unsigned)
+        env:
+          DEPLOYMENT_TARGET: ${{ steps.toolchain.outputs.deployment_target }}
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GlassStore.xcodeproj \
+            -scheme GlassStore \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO \
+            clean build
+
+      - name: Package unsigned .ipa
+        run: |
+          APP="build/Build/Products/Release-iphoneos/GlassStore.app"
+          test -d "$APP" || { echo "::error::No .app produced"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/zip -qry GlassStore-unsigned.ipa Payload
+          ls -lh GlassStore-unsigned.ipa
+
+      - name: Summary
+        run: |
+          {
+            echo "### GlassStore build"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Runner | \`macos-15-intel\` |"
+            echo "| iOS SDK | \`${{ steps.toolchain.outputs.sdk }}\` |"
+            echo "| Deployment target | \`${{ steps.toolchain.outputs.deployment_target }}\` |"
+            echo "| Liquid Glass | \`${{ steps.toolchain.outputs.glass }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassStore-unsigned-ipa
+          path: GlassStore-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
