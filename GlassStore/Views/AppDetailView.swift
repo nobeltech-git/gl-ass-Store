@@ -3,7 +3,7 @@ import SwiftUI
 struct AppDetailView: View {
     let app: StoreApp
 
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @State private var target: InstallTarget = .browser
     @State private var isInstalling = false
     @State private var errorText: String?

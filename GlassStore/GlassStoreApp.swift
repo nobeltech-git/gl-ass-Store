@@ -2,15 +2,15 @@ import SwiftUI
 
 @main
 struct GlassStoreApp: App {
-    @State private var store = StoreModel()
+    @StateObject private var store = StoreModel()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(store)
+                .environmentObject(store)
                 .preferredColorScheme(nil)
-                .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase) { phase in
                     if phase == .background { RefreshScheduler.schedule() }
                 }
         }

@@ -17,7 +17,7 @@ struct HomeView: View {
                     }
                     .disabled(store.managedApps.isEmpty)
                     Button { run { try await store.refreshGlassStore() } } label: {
-                        Label("Refresh GlassStore", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Refresh GlassStore AI", systemImage: "arrow.triangle.2.circlepath")
                     }
                     if store.installInProgress {
                         ProgressView(store.installationMessage, value: store.installationProgress)
@@ -42,7 +42,7 @@ struct HomeView: View {
             }
             .scrollContentBackground(.hidden)
             .background { GlassBackdrop() }
-            .navigationTitle("GlassStore")
+            .navigationTitle("GlassStore AI")
             .toolbar {
                 Button { add() } label: { Image(systemName: "plus") }.disabled(store.installInProgress)
             }

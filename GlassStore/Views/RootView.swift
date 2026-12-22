@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @State private var selection: RootTab = .home
 
     enum RootTab: Hashable {
@@ -14,14 +14,13 @@ struct RootView: View {
             GlassBackdrop()
 
             TabView(selection: $selection) {
-                Tab("Home", systemImage: "house.fill", value: RootTab.home) {
-                    HomeView()
-                }
-                Tab("Settings", systemImage: "gearshape.fill", value: RootTab.settings) {
-                    SettingsView()
-                }
+                HomeView()
+                    .tabItem { Label("Home", systemImage: "house.fill") }
+                    .tag(RootTab.home)
+                SettingsView()
+                    .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                    .tag(RootTab.settings)
             }
-            .collapsibleTabBar()
             .tint(.accentColor)
         }
         .task {

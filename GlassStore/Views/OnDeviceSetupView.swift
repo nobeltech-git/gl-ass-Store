@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct OnDeviceSetupView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @Environment(\.dismiss) private var dismiss
     @State private var checking = false
     @State private var errorText: String?

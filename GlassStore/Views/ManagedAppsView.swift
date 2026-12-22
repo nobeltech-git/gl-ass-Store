@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ManagedAppsView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @State private var importIPA = false
     @State private var showSetup = false
     @State private var errorText: String?
@@ -29,8 +29,7 @@ struct ManagedAppsView: View {
             }
             Section {
                 if store.managedApps.isEmpty {
-                    ContentUnavailableView("No managed apps", systemImage: "app.badge.checkmark",
-                        description: Text("Install an app with GlassStore or import an IPA to track its signing expiration here."))
+                    EmptyStateView(title: "No managed apps", systemImage: "app.badge.checkmark", message: "Install an app with GlassStore or import an IPA to track its signing expiration here.")
                 }
                 ForEach(store.managedApps) { app in
                     VStack(alignment: .leading, spacing: 6) {

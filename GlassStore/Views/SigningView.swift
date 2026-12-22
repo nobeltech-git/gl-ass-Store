@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SigningView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     private enum ImportKind { case certificate, profile, ipa }
 
     @State private var importKind: ImportKind = .certificate

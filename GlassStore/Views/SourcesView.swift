@@ -1,18 +1,14 @@
 import SwiftUI
 
 struct SourcesView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @State private var isAddingSource = false
 
     var body: some View {
         List {
             Section {
                 if store.sources.isEmpty {
-                    ContentUnavailableView {
-                        Label("Nothing added", systemImage: "antenna.radiowaves.left.and.right.slash")
-                    } description: {
-                        Text("Add a source URL to start browsing.")
-                    }
+                    EmptyStateView(title: "Nothing added", systemImage: "antenna.radiowaves.left.and.right.slash", message: "Add a source URL to start browsing.")
                     .listRowBackground(Color.clear)
                 } else {
                     ForEach(store.sources) { source in
@@ -92,7 +88,7 @@ struct SourcesView: View {
         .sheet(isPresented: $isAddingSource) {
             AddSourceSheet()
                 .presentationDetents([.height(300)])
-                .presentationBackground(.ultraThinMaterial)
+                
         }
     }
 }
@@ -124,7 +120,7 @@ private struct SourceRow: View {
 }
 
 private struct AddSourceSheet: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @Environment(\.dismiss) private var dismiss
 
     @State private var text = ""

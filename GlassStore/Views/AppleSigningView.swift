@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AppleSigningView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
     @State private var teamID = ""
     @State private var udid = ""
     @State private var isWorking = false

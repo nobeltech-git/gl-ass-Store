@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 
 enum AppStatus: Equatable, Sendable {
     case available
@@ -20,31 +20,30 @@ struct Integrations: Sendable, Equatable {
 }
 
 @MainActor
-@Observable
-final class StoreModel {
+final class StoreModel: ObservableObject {
     // Sources
-    private(set) var sources: [StoreSource] = []
-    private(set) var loadingSourceIDs: Set<String> = []
-    private(set) var refreshingApps: Set<String> = []
-    private(set) var lastRefresh: Date?
-    var searchText = ""
-    var lastError: String?
+    @Published private(set) var sources: [StoreSource] = []
+    @Published private(set) var loadingSourceIDs: Set<String> = []
+    @Published private(set) var refreshingApps: Set<String> = []
+    @Published private(set) var lastRefresh: Date?
+    @Published var searchText = ""
+    @Published var lastError: String?
 
     // Device / integrations
-    private(set) var installedVersions: [String: String] = [:]
-    var integrations = Integrations()
+    @Published private(set) var installedVersions: [String: String] = [:]
+    @Published var integrations = Integrations()
 
     // Signing setup
-    var authState: AuthState = .signedOut
-    var anisetteStatus = "Not checked"
-    var pairingSummary: String?
-    private(set) var developerTeams: [DeveloperTeam] = []
-    var appleSigningStatus = "Not set up"
-    private(set) var managedApps: [InstalledAppRecord] = []
-    private(set) var installInProgress = false
-    private(set) var installationMessage = "Ready"
-    private(set) var installationProgress: Double = 0
-    var deviceConnectionStatus = "Not checked"
+    @Published var authState: AuthState = .signedOut
+    @Published var anisetteStatus = "Not checked"
+    @Published var pairingSummary: String?
+    @Published private(set) var developerTeams: [DeveloperTeam] = []
+    @Published var appleSigningStatus = "Not set up"
+    @Published private(set) var managedApps: [InstalledAppRecord] = []
+    @Published private(set) var installInProgress = false
+    @Published private(set) var installationMessage = "Ready"
+    @Published private(set) var installationProgress: Double = 0
+    @Published var deviceConnectionStatus = "Not checked"
     private let managedStore = InstalledAppStore()
 
     private var pending: PendingAppleSession?

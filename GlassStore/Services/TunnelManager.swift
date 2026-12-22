@@ -1,6 +1,6 @@
 import Foundation
 @preconcurrency import NetworkExtension
-import Observation
+import Combine
 
 enum TunnelState: Equatable, Sendable {
     case unavailable(String)
@@ -45,9 +45,8 @@ private struct TunnelManagersBox: @unchecked Sendable {
 }
 
 @MainActor
-@Observable
-final class TunnelManager {
-    private(set) var state: TunnelState = .unavailable("Not configured")
+final class TunnelManager: ObservableObject {
+    @Published private(set) var state: TunnelState = .unavailable("Not configured")
     private var manager: NETunnelProviderManager?
 
     private var providerBundleIdentifier: String {

@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct AppleIDView: View {
-    @Environment(StoreModel.self) private var store
+    @EnvironmentObject private var store: StoreModel
 
     @State private var email = ""
     @State private var password = ""
