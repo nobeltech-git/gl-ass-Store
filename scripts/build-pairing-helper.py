@@ -46,7 +46,7 @@ subprocess.run(['xcrun', 'lipo', '-create', *parts, '-output', str(binary)], che
     'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1',
     'LSMinimumSystemVersion': '13.0', 'NSHighResolutionCapable': True,
 }))
-shutil.copyfile(ROOT / 'GlassStoreAI/Resources/idevice-LICENSE.txt', resources / 'idevice-LICENSE.txt')
+shutil.copyfile(ROOT / 'GlassStore/Resources/idevice-LICENSE.txt', resources / 'idevice-LICENSE.txt')
 subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(APP)], check=True)
 archive = BUILD / 'GlassStore-Pairing-Helper.zip'
 if archive.exists(): archive.unlink()

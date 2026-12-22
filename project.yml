@@ -33,7 +33,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: GlassStoreAI
+      - path: GlassStore
     dependencies:
       - package: Zsign
         product: Zsign
@@ -59,9 +59,9 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_EMIT_LOC_STRINGS: YES
     info:
-      path: GlassStoreAI/Info.plist
+      path: GlassStore/Info.plist
       properties:
-        CFBundleDisplayName: GlassStore AI
+        CFBundleDisplayName: GlassStore
         CFBundleName: GlassStore
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
