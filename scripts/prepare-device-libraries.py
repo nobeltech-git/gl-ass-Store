@@ -9,10 +9,10 @@ import subprocess
 import zipfile
 
 VERSION = '0.1.68'
-CHECKSUM = 'c9eccdd1942de756d746a2569d93302774ab0eff1cff314ec8118f768b3d8dc7'
+CHECKSUM = 'REPLACE_WITH_SHA256_FROM_WORKFLOW'
 ROOT = Path(__file__).resolve().parents[1]
 DESTINATION = ROOT / 'build' / 'DeviceLibraries'
-URL = f'https://github.com/jkcoxson/idevice/releases/download/v{VERSION}/idevice-xcframework-v{VERSION}.zip'
+URL = 'https://github.com/nobeltech-git/gl-ass-Store/releases/download/idevice-ios16-v0.1.68/idevice-xcframework-ios16-v0.1.68.zip'
 
 
 def prepare(archive: Path | None) -> None:
