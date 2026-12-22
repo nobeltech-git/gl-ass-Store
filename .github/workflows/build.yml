@@ -1,0 +1,143 @@
+name: Build GlassStore
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Xcode 27 includes SDKs and Simulator runtimes newer than the native SDK floor.
+    runs-on: xcode-27
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest installed Xcode and detect SDK
+        id: toolchain
+        run: |
+          set -euo pipefail
+
+          echo "Installed Xcodes:"
+          ls -1d /Applications/Xcode*.app 2>/dev/null || true
+
+          NEWEST=$(ls -1d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "${NEWEST:-}" ]; then
+            echo "Selecting $NEWEST"
+            sudo xcode-select -s "$NEWEST/Contents/Developer"
+          fi
+
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          MAJOR=${SDK%%.*}
+          echo "iOS SDK: $SDK"
+
+          echo "sdk=$SDK" >> "$GITHUB_OUTPUT"
+          python3 - "$SDK" <<'PYCODE'
+          import sys
+          version = tuple(int(part) for part in sys.argv[1].split('.')[:2])
+          if version < (26, 5):
+              sys.exit('GlassStore on-device installation requires an iOS 26.5+ SDK')
+          PYCODE
+          echo "deployment_target=26.5" >> "$GITHUB_OUTPUT"
+          echo "glass=on" >> "$GITHUB_OUTPUT"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          python3 scripts/prepare-device-libraries.py
+          python3 scripts/generate-test-fixtures.py
+          xcodegen generate --spec project.yml
+
+      - name: Build (unsigned)
+        env:
+          DEPLOYMENT_TARGET: ${{ steps.toolchain.outputs.deployment_target }}
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GlassStore.xcodeproj \
+            -scheme GlassStore \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO \
+            clean build
+
+      - name: Test signing and exports in Simulator
+        env:
+          DEPLOYMENT_TARGET: ${{ steps.toolchain.outputs.deployment_target }}
+        run: |
+          set -euo pipefail
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          runtimes = sorted(devices, reverse=True)
+          compatible = [r for r in runtimes if (m := re.search(r"iOS-(\d+)-(\d+)", r)) and tuple(map(int, m.groups())) >= (26, 5)]
+          phones = [d["udid"] for r in compatible for d in devices[r] if "iPhone" in d["name"]]
+          if not phones:
+              sys.exit("No iPhone simulator is installed")
+          print(phones[0])')
+          xcodebuild \
+            -project GlassStore.xcodeproj \
+            -scheme GlassStore \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build-tests \
+            IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=- \
+            test
+
+      - name: Build one-time Mac pairing helper
+        run: python3 scripts/build-pairing-helper.py
+
+      - name: Package unsigned .ipa
+        run: |
+          APP="build/Build/Products/Release-iphoneos/GlassStore.app"
+          test -d "$APP" || { echo "::error::No .app produced"; exit 1; }
+          python3 scripts/package-ipa.py "$APP" GlassStore-unsigned.ipa
+          ls -lh GlassStore-unsigned.ipa
+
+      - name: Summary
+        run: |
+          {
+            echo "### GlassStore build"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Runner | \`xcode-27\` |"
+            echo "| iOS SDK | \`${{ steps.toolchain.outputs.sdk }}\` |"
+            echo "| Deployment target | \`${{ steps.toolchain.outputs.deployment_target }}\` |"
+            echo "| Liquid Glass | \`${{ steps.toolchain.outputs.glass }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassStore-unsigned-ipa
+          path: GlassStore-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Mac pairing helper
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassStore-Pairing-Helper
+          path: build/GlassStore-Pairing-Helper.zip
+          if-no-files-found: error
+          retention-days: 14
