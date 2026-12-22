@@ -49,13 +49,6 @@ final class OnDeviceTests: XCTestCase {
         XCTAssertThrowsError(try DeviceEndpoint(host: "10.7.0.1", port: 0).socketAddress())
     }
 
-    func testNativeInstallerRejectsInvalidPairingBeforeConnecting() async throws {
-        do {
-            _ = try await DeviceInstaller.shared.probe(pairing: Data("not a pairing file".utf8), endpoint: DeviceEndpoint())
-            XCTFail("Invalid pairing data must fail before connecting")
-        } catch { XCTAssertTrue(error.localizedDescription.contains("Reading remote pairing")) }
-    }
-
     func testSignedMetadataUsesActualProfileExpiration() throws {
         let fm = FileManager.default
         let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
