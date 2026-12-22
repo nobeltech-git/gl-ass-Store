@@ -1,0 +1,100 @@
+name: Build idevice for iOS 16.2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      IDEVICE_VERSION: "0.1.68"
+      IOS_MIN: "16.2"
+    steps:
+      - name: Checkout GlassStore
+        uses: actions/checkout@v4
+        with:
+          path: glassstore
+
+      - name: Checkout idevice source
+        uses: actions/checkout@v4
+        with:
+          repository: jkcoxson/idevice
+          ref: v${{ env.IDEVICE_VERSION }}
+          path: idevice
+
+      - name: Install Rust iOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Build device library for iOS 16.2
+        working-directory: idevice/ffi
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: ${{ env.IOS_MIN }}
+        run: |
+          set -euo pipefail
+          BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$(xcrun --sdk iphoneos --show-sdk-path)" \
+            cargo build --release --target aarch64-apple-ios --features obfuscate
+
+      - name: Build simulator library for iOS 16.2
+        working-directory: idevice/ffi
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: ${{ env.IOS_MIN }}
+        run: |
+          set -euo pipefail
+          BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+            cargo build --release --target aarch64-apple-ios-sim
+
+      - name: Check minimum iOS version
+        working-directory: idevice
+        run: |
+          set -euo pipefail
+          for lib in target/aarch64-apple-ios/release/libidevice_ffi.a target/aarch64-apple-ios-sim/release/libidevice_ffi.a; do
+            tmp=$(mktemp -d)
+            (cd "$tmp" && ar -x "$GITHUB_WORKSPACE/idevice/$lib")
+            for obj in "$tmp"/*.o; do
+              [ -f "$obj" ] || continue
+              vtool -show-build "$obj" 2>/dev/null | awk '/minos/{print $2}' | sort -u | while read -r v; do
+                [ -z "$v" ] && continue
+                highest=$(printf '%s\n%s\n' "$v" "$IOS_MIN" | sort -V | tail -n 1)
+                if [ "$highest" != "$IOS_MIN" ] && [ "$v" != "$IOS_MIN" ]; then
+                  echo "::error::$(basename "$lib") targets iOS $v, above $IOS_MIN"
+                  exit 1
+                fi
+              done
+            done
+            echo "$lib OK"
+          done
+
+      - name: Create xcframework
+        working-directory: idevice
+        run: |
+          set -euo pipefail
+          cp ffi/idevice.h swift/include/idevice.h
+          rm -rf swift/IDevice.xcframework
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios/release/libidevice_ffi.a -headers swift/include \
+            -library target/aarch64-apple-ios-sim/release/libidevice_ffi.a -headers swift/include \
+            -output swift/IDevice.xcframework
+          zip -qr "idevice-xcframework-ios16-v${IDEVICE_VERSION}.zip" swift/IDevice.xcframework
+          echo "SHA256=$(shasum -a 256 "idevice-xcframework-ios16-v${IDEVICE_VERSION}.zip" | awk '{print $1}')" >> "$GITHUB_ENV"
+
+      - name: Show checksum
+        run: |
+          echo "### idevice iOS 16.2 build" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: \`$SHA256\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Put this value in scripts/prepare-device-libraries.py as CHECKSUM." >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA256=$SHA256"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: idevice-ios16-v0.1.68
+          name: idevice for iOS 16.2 (v0.1.68)
+          files: idevice/idevice-xcframework-ios16-v0.1.68.zip
+          fail_on_unmatched_files: true
