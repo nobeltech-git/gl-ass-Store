@@ -52,9 +52,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Prepare device libraries
+        run: python3 scripts/prepare-device-libraries.py
+
       - name: Generate Xcode project
         run: |
-          python3 scripts/prepare-device-libraries.py
           python3 scripts/generate-test-fixtures.py
           xcodegen generate --spec project.yml
 
