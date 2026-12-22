@@ -38,8 +38,6 @@ targets:
       - package: Zsign
         product: Zsign
       - package: ZIPFoundation
-      - framework: build/DeviceLibraries/IDevice.xcframework
-        embed: false
       - sdk: Security.framework
       - sdk: SystemConfiguration.framework
       - sdk: libresolv.tbd
