@@ -9,7 +9,7 @@ import subprocess
 import zipfile
 
 VERSION = '0.1.68'
-CHECKSUM = 'REPLACE_WITH_SHA256_FROM_WORKFLOW'
+CHECKSUM = '657af7523e9555af0d77231179fc492162391ee0f3c6952421a57f7a059a9bd7'
 ROOT = Path(__file__).resolve().parents[1]
 DESTINATION = ROOT / 'build' / 'DeviceLibraries'
 URL = 'https://github.com/nobeltech-git/gl-ass-Store/releases/download/idevice-ios16-v0.1.68/idevice-xcframework-ios16-v0.1.68.zip'
