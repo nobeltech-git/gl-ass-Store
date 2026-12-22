@@ -18,6 +18,7 @@ struct AppleSigningContext: Sendable {
     let teamID: String
     let deviceUDID: String
     let deviceName: String
+    var preserveBundleIdentifier = false
 }
 
 struct AppleSigningIdentity: Codable, Sendable {
@@ -56,8 +57,8 @@ actor AppleSigningService {
         value.range(of: #"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{8}-[0-9a-fA-F]{16})$"#, options: .regularExpression) != nil
     }
 
-    static func signingBundleID(original: String, teamID: String) throws -> String {
-        let identifier = original + ".gs." + teamID.lowercased()
+    static func signingBundleID(original: String, teamID: String, preserve: Bool = false) throws -> String {
+        let identifier = preserve ? original : original + ".gs." + teamID.lowercased()
         guard !original.isEmpty, !teamID.isEmpty, identifier.count <= 255,
               identifier.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({ !$0.isEmpty }),
               identifier.unicodeScalars.allSatisfy({ CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-").contains($0) }) else {
@@ -76,7 +77,7 @@ actor AppleSigningService {
     func credentials(originalBundleID: String, appName: String, context: AppleSigningContext) async throws -> SigningCredentials {
         try begin(context)
         defer { busy = false }
-        let bundleID = try Self.signingBundleID(original: originalBundleID, teamID: context.teamID)
+        let bundleID = try Self.signingBundleID(original: originalBundleID, teamID: context.teamID, preserve: context.preserveBundleIdentifier)
         let identity = try await identity(context: context)
         try await registerDevice(context: context)
         let listed = try await context.client.request("listAppIds", teamID: context.teamID)

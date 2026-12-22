@@ -28,6 +28,7 @@ struct CreditsView: View {
                 Link("Zsign — local code signing", destination: URL(string: "https://github.com/khcrysalis/Zsign-Package")!)
                 Link("ZIPFoundation — IPA archives", destination: URL(string: "https://github.com/weichsel/ZIPFoundation")!)
                 Link("OpenSSL — signing cryptography", destination: URL(string: "https://github.com/krzyzanowskim/OpenSSL")!)
+                Link("idevice — on-device installation", destination: URL(string: "https://github.com/jkcoxson/idevice")!)
                 NavigationLink("Open-source licenses") {
                     ScrollView {
                         Text(licenses)
@@ -66,7 +67,7 @@ struct CreditsView: View {
     }
 
     private var licenses: String {
-        ["Zsign", "ZIPFoundation", "OpenSSL"].map { name in
+        ["Zsign", "ZIPFoundation", "OpenSSL", "idevice"].map { name in
             let text = Bundle.main.url(forResource: "\(name)-LICENSE", withExtension: "txt")
                 .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "License unavailable."
             return "\(name)\n\n\(text)"

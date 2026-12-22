@@ -10,6 +10,11 @@ struct HomeView: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink { ManagedAppsView() } label: {
+                        Label("My apps · \(store.managedApps.count)", systemImage: "app.badge.checkmark")
+                    }
+                }
+                Section {
                     StatusCard(isRefreshing: isRefreshingAll, isWorking: isAnyLoading) {
                         Task { await refreshAll() }
                     }

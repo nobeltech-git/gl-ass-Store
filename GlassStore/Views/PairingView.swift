@@ -22,7 +22,7 @@ struct PairingView: View {
             } header: {
                 Text("Pairing")
             } footer: {
-                Text("A pairing record is signed with Apple's lockdown keys, so it must be generated once on a computer with jitterbugpair or ilibswift. After that it lives in the Keychain.")
+                Text("For on-device installs, create a remote pairing file once with GlassStore Pairing Helper on your Mac, then import it here. It stays in the Keychain. Legacy lockdown files can still be imported for export and compatibility.")
             }
 
             Section {
@@ -31,7 +31,7 @@ struct PairingView: View {
                     .frame(minHeight: 150)
                     .overlay(alignment: .topLeading) {
                         if text.isEmpty {
-                            Text("Paste the XML from your .mobiledevicepairing file")
+                            Text("Paste the XML from your pairing file")
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                                 .padding(.top, 8)
@@ -50,7 +50,7 @@ struct PairingView: View {
             }
 
             Section {
-                Button("Import .mobiledevicepairing file") {
+                Button("Import pairing file") {
                     showImporter = true
                 }
 
@@ -82,7 +82,7 @@ struct PairingView: View {
             isPresented: $showExporter,
             document: exportDocument,
             contentType: .data,
-            defaultFilename: "GlassStore.mobiledevicepairing"
+            defaultFilename: PairingStore.load()?.format == .remote ? "GlassStore-remote-pairing.plist" : "GlassStore.mobiledevicepairing"
         ) { result in
             exportDocument = nil
             if case .failure(let error) = result { errorText = error.localizedDescription }

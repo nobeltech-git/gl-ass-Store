@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(StoreModel.self) private var store
-    @State private var tunnel = TunnelManager()
 
     var body: some View {
         @Bindable var store = store
@@ -10,6 +9,11 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink {
+                        OnDeviceSetupView()
+                    } label: {
+                        Label("On-device installation", systemImage: "iphone.and.arrow.right.outward")
+                    }
                     NavigationLink {
                         AppleSigningView()
                     } label: {
@@ -51,35 +55,6 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("Status") {
-                        Text(tunnel.state.label)
-                            .foregroundStyle(tunnel.state.isConnected ? .green : .secondary)
-                    }
-
-                    HStack {
-                        Button("Start") {
-                            Task { await tunnel.start() }
-                        }
-                        .disabled(tunnel.state.isConnected)
-
-                        Button("Stop") {
-                            tunnel.stop()
-                        }
-                        .disabled(!tunnel.state.isConnected && tunnel.state != .connecting)
-
-                        Spacer()
-
-                        Button("Refresh") {
-                            Task { await tunnel.refresh() }
-                        }
-                    }
-                } header: {
-                    Text("Local dev tunnel")
-                } footer: {
-                    Text("The tunnel is a Network Extension (127.0.0.1) used to reach installd. It needs the packet-tunnel-provider entitlement, which a free Apple ID cannot sign — SideStore ships its app with it.")
-                }
-
-                Section {
                     TextField("Anisette server", text: $store.anisetteServer)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -109,9 +84,9 @@ struct SettingsView: View {
                         store.checkIntegrations()
                     }
                 } header: {
-                    Text("Install targets")
+                    Text("Other installers")
                 } footer: {
-                    Text("Install hands the .ipa to one of these via its URL scheme. LiveContainer is the only one that needs no certificate.")
+                    Text("These external installers remain available as alternatives to GlassStore’s built-in installation flow.")
                 }
 
                 Section("Store") {
@@ -142,9 +117,6 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background { GlassBackdrop().ignoresSafeArea() }
             .navigationTitle("Settings")
-            .task {
-                await tunnel.refresh()
-            }
         }
     }
 

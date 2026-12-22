@@ -10,6 +10,7 @@ struct AppDetailView: View {
     @State private var isSigning = false
     @State private var signedIPA: URL?
     @State private var signingMethod: SigningMethod = .appleID
+    @State private var showDeviceSetup = false
 
     var body: some View {
         List {
@@ -52,13 +53,16 @@ struct AppDetailView: View {
                     Task { await install() }
                 } label: {
                     Label(
-                        isInstalling ? "Opening…" : "Install \(app.latest.map { "v\($0.version)" } ?? "")",
+                        isInstalling ? (target == .glassStore ? store.installationMessage : "Opening…") : "Install \(app.latest.map { "v\($0.version)" } ?? "")",
                         systemImage: "arrow.down.app.fill"
                     )
                     .frame(maxWidth: .infinity)
                 }
                 .prominentActionButton()
-                .disabled(isInstalling || app.latest == nil)
+                .disabled(isInstalling || store.installInProgress || app.latest == nil)
+                if target == .glassStore, isInstalling {
+                    ProgressView(value: store.installationProgress)
+                }
             }
 
             Section {
@@ -99,7 +103,7 @@ struct AppDetailView: View {
                 }
                 .disabled(store.refreshingApps.contains(app.id))
             } footer: {
-                Text("Refreshes only the source this app came from.")
+                Text("For apps installed with GlassStore, refresh renews signing and reinstalls the saved version. Otherwise it reloads the source listing.")
             }
 
             Section("Versions") {
@@ -135,6 +139,9 @@ struct AppDetailView: View {
         .navigationTitle(app.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { target = store.availableTargets.first ?? .browser }
+        .sheet(isPresented: $showDeviceSetup) {
+            NavigationStack { OnDeviceSetupView { Task { await install() } } }
+        }
         .alert(
             "App action failed",
             isPresented: Binding(
@@ -163,6 +170,10 @@ struct AppDetailView: View {
 
     private func install() async {
         guard let version = app.latest else { return }
+        if target == .glassStore, !store.onDeviceSetupComplete {
+            showDeviceSetup = true
+            return
+        }
         isInstalling = true
         defer { isInstalling = false }
 

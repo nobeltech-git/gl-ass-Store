@@ -1,17 +1,13 @@
 import Foundation
+import CryptoKit
 
-/// A lockdown pairing record. Produced once by a computer
-/// (`jitterbugpair` / `ilibswift`) and then imported here.
-///
-/// The record is signed with Apple's lockdown key pair, so it cannot be minted
-/// on the phone — that is the one step that needs a desktop.
+/// Imported trust credentials. Modern installation uses remote pairing;
+/// legacy lockdown records remain importable and exportable.
 struct PairingRecord: Sendable, Equatable {
+    enum Format: String, Sendable { case lockdown, remote }
     let hostID: String
-    let systemBUID: String
-    let deviceCertificate: Data
-    let hostCertificate: Data
-    let hostPrivateKey: Data
-    let rootCertificate: Data
+    let format: Format
+    let deviceUDID: String?
 
     var shortHostID: String {
         String(hostID.prefix(8))
@@ -28,7 +24,7 @@ enum PairingError: LocalizedError, Equatable {
         case .noRecord:
             "Import a pairing record before exporting it."
         case .notAPlist:
-            "That is not a pairing record. Expected the XML from a .mobiledevicepairing file."
+            "Expected a remote pairing .plist or a legacy .mobiledevicepairing record with valid keys."
         case .missingKeys(let keys):
             "Pairing record is missing \(keys.joined(separator: ", "))."
         }
@@ -55,6 +51,7 @@ enum PairingStore {
         let scoped = fileURL.startAccessingSecurityScopedResource()
         defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
 
+        guard (try fileURL.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0 <= 1024 * 1024 else { throw PairingError.notAPlist }
         let data = try Data(contentsOf: fileURL)
         let record = try parse(data)
         try Keychain.save(data, account: account)
@@ -77,6 +74,21 @@ enum PairingStore {
         return data
     }
 
+    /// Remote pairing can rotate/update its session credentials. Merge them
+    /// without discarding helper metadata or overwriting a newly imported file.
+    static func updateRemoteSession(_ updated: Data, original: Data, deviceUDID: String) throws {
+        guard Keychain.load(account: account) == original,
+              var plist = try PropertyListSerialization.propertyList(from: original, format: nil) as? [String: Any],
+              let changes = try PropertyListSerialization.propertyList(from: updated, format: nil) as? [String: Any] else {
+            throw SigningError.message("The pairing file changed during connection. Try connecting again.")
+        }
+        for (key, value) in changes { plist[key] = value }
+        plist["DeviceUDID"] = deviceUDID
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        guard try parse(data).format == .remote else { throw PairingError.notAPlist }
+        try Keychain.save(data, account: account)
+    }
+
     private static func parse(_ data: Data) throws -> PairingRecord {
         guard let plist = try? PropertyListSerialization.propertyList(
             from: data,
@@ -84,6 +96,15 @@ enum PairingStore {
             format: nil
         ) as? [String: Any] else {
             throw PairingError.notAPlist
+        }
+
+        if plist["identifier"] != nil || plist["private_key"] != nil {
+            guard let identifier = plist["identifier"] as? String, !identifier.isEmpty,
+                  let privateKey = plist["private_key"] as? Data, privateKey.count == 32,
+                  let publicKey = plist["public_key"] as? Data, publicKey.count == 32,
+                  let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey),
+                  key.publicKey.rawRepresentation == publicKey else { throw PairingError.notAPlist }
+            return PairingRecord(hostID: identifier, format: .remote, deviceUDID: plist["DeviceUDID"] as? String)
         }
 
         let missing = requiredKeys.filter { plist[$0] == nil }
@@ -98,13 +119,10 @@ enum PairingStore {
             throw PairingError.notAPlist
         }
 
-        return PairingRecord(
-            hostID: hostID,
-            systemBUID: systemBUID,
-            deviceCertificate: deviceCertificate,
-            hostCertificate: hostCertificate,
-            hostPrivateKey: hostPrivateKey,
-            rootCertificate: rootCertificate
-        )
+        guard !hostID.isEmpty, !systemBUID.isEmpty,
+              [deviceCertificate, hostCertificate, hostPrivateKey, rootCertificate].allSatisfy({ !$0.isEmpty }) else {
+            throw PairingError.notAPlist
+        }
+        return PairingRecord(hostID: hostID, format: .lockdown, deviceUDID: plist["UniqueDeviceID"] as? String)
     }
 }

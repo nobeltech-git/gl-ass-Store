@@ -2,12 +2,9 @@ name: GlassStore
 
 options:
   bundleIdPrefix: com.illia
-  # iOS 26 is the floor: that is where Liquid Glass (glassEffect, .glass button
-  # styles, glass tab bars) exists. An app built with the iOS 27 SDK and this
-  # deployment target runs fine on iOS 27 and later -- see README "iOS 27".
-  # Want iOS 27 ONLY (drops iOS 26 devices)? Change "26.0" to "27.0".
+  # Match the minimum used by the pinned idevice SDK's native objects.
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "26.5"
   createIntermediateGroups: true
   groupSortPosition: top
 
@@ -25,8 +22,8 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "2"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
     ENABLE_MODULE_VERIFIER: NO
@@ -41,6 +38,13 @@ targets:
       - package: Zsign
         product: Zsign
       - package: ZIPFoundation
+      - framework: build/DeviceLibraries/IDevice.xcframework
+        embed: false
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
+      - sdk: libresolv.tbd
+      - sdk: libiconv.tbd
+      - sdk: libz.tbd
     settings:
       base:
         PRODUCT_NAME: GlassStore
@@ -59,8 +63,15 @@ targets:
       properties:
         CFBundleDisplayName: GlassStore
         CFBundleName: GlassStore
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UIFileSharingEnabled: false
+        NSLocalNetworkUsageDescription: GlassStore connects to this device through your local VPN to install and refresh apps.
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.illia.glassstore.refresh
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities:
           - arm64
@@ -78,6 +89,7 @@ targets:
           - livecontainer
           - sidestore
           - altstore
+          - localdevvpn
 
   GlassStoreTests:
     type: bundle.unit-test

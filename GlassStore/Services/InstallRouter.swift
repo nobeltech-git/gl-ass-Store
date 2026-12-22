@@ -13,6 +13,7 @@ import UIKit
 /// All three expose an `install?url=` URL scheme, so the hand-off is a single
 /// `open` call and needs no private API.
 enum InstallTarget: String, CaseIterable, Identifiable, Sendable {
+    case glassStore
     case liveContainer
     case sideStore
     case altStore
@@ -22,6 +23,7 @@ enum InstallTarget: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
+        case .glassStore: "GlassStore · Apple ID"
         case .liveContainer: "LiveContainer"
         case .sideStore: "SideStore"
         case .altStore: "AltStore"
@@ -31,6 +33,7 @@ enum InstallTarget: String, CaseIterable, Identifiable, Sendable {
 
     var detail: String {
         switch self {
+        case .glassStore: "Signs and installs on this device using your Apple ID, remote pairing and local VPN"
         case .liveContainer: "Runs unsigned apps inside a container"
         case .sideStore: "Signs with your Apple ID, refreshes itself"
         case .altStore: "Signs with your Apple ID"
@@ -40,6 +43,7 @@ enum InstallTarget: String, CaseIterable, Identifiable, Sendable {
 
     var scheme: String? {
         switch self {
+        case .glassStore: nil
         case .liveContainer: "livecontainer"
         case .sideStore: "sidestore"
         case .altStore: "altstore"
@@ -49,6 +53,7 @@ enum InstallTarget: String, CaseIterable, Identifiable, Sendable {
 
     var symbol: String {
         switch self {
+        case .glassStore: "signature"
         case .liveContainer: "shippingbox.fill"
         case .sideStore: "arrow.triangle.2.circlepath"
         case .altStore: "arrow.down.app.fill"
@@ -100,6 +105,9 @@ enum InstallRouter {
         using target: InstallTarget
     ) async throws {
         guard let download = version.downloadURL else { throw InstallRouteError.noDownloadURL }
+        guard target != .glassStore else {
+            throw DeviceInstallError.setup("Use the built-in GlassStore installation workflow.")
+        }
 
         guard let scheme = target.scheme else {
             guard await UIApplication.shared.open(download) else { throw InstallRouteError.badURL }
