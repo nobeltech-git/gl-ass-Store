@@ -493,8 +493,7 @@ final class StoreModel: ObservableObject {
         let session = try storedSession()
         do { _ = try await teamName(session: session, anisette: fetchAnisette()) }
         catch where error.localizedDescription.localizedCaseInsensitiveContains("session has expired") {
-            signOut()
-            throw AppleDeveloperError.message("Your Apple session expired, so you were signed out. Turn on LocalDevVPN, then sign in again.")
+            throw AppleDeveloperError.message("Apple reported the developer session as expired. Tap Reload teams; if it repeats, sign out and sign in again.")
         }
         appleSigningStatus = await AppleSigningService.shared.hasIdentity(dsid: session.dsid, teamID: signingTeamID)
             ? "Certificate ready" : "Not set up"
