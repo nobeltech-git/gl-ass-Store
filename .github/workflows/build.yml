@@ -3,7 +3,7 @@ name: Build GlassStore
 on:
   push:
     branches: [main]
-  pull_request:
+  pull_request:A
   workflow_dispatch:
 
 concurrency:
@@ -12,8 +12,7 @@ concurrency:
 
 jobs:
   build:
-    # Xcode 27 includes SDKs and Simulator runtimes newer than the native SDK floor.
-    runs-on: xcode-27
+    runs-on: macos-latest
     timeout-minutes: 60
 
     steps:
@@ -46,7 +45,7 @@ jobs:
           if version < (26, 5):
               sys.exit('GlassStore on-device installation requires an iOS 26.5+ SDK')
           PYCODE
-          echo "deployment_target=26.5" >> "$GITHUB_OUTPUT"
+          echo "deployment_target=16.2" >> "$GITHUB_OUTPUT"
           echo "glass=on" >> "$GITHUB_OUTPUT"
 
       - name: Install XcodeGen
@@ -122,7 +121,7 @@ jobs:
             echo ""
             echo "| | |"
             echo "| --- | --- |"
-            echo "| Runner | \`xcode-27\` |"
+            echo "| Runner | \`macos-latest\` |"
             echo "| iOS SDK | \`${{ steps.toolchain.outputs.sdk }}\` |"
             echo "| Deployment target | \`${{ steps.toolchain.outputs.deployment_target }}\` |"
             echo "| Liquid Glass | \`${{ steps.toolchain.outputs.glass }}\` |"
