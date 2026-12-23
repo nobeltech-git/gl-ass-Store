@@ -55,12 +55,18 @@ struct OnDeviceSetupView: View {
             }
 
             Section {
-                NavigationLink("Sign in with Apple ID") { AppleIDView() }
-                NavigationLink("Choose developer team") { AppleSigningView() }
+                NavigationLink {
+                    AppleSigningView()
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Apple ID & team")
+                        Text("Sign in, then pick your team")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             } header: {
-                Text("Step 3 · Apple ID")
-            } footer: {
-                Text("Sign in once, then pick your developer team.")
+                Text("Step 3 · Sign in")
             }
 
             if let onReady {

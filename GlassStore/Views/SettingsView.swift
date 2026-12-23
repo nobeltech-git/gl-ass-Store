@@ -7,7 +7,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    NavigationLink { AppleIDView() } label: {
+                    NavigationLink { AppleSigningView() } label: {
                         HStack(spacing: 12) {
                             Image("Logo").resizable().frame(width: 58, height: 58).clipShape(Circle())
                             VStack(alignment: .leading) {
@@ -19,7 +19,6 @@ struct SettingsView: View {
                 }
                 Section("Signing") {
                     row("Set up installation", "lock.shield.fill", .blue) { OnDeviceSetupView() }
-                    row("Apple ID signing", "person.badge.key.fill", .gray) { AppleSigningView() }
                     row("Pairing record", "link", .green) { PairingView() }
                     row("Local IPA signing", "signature", .orange) { SigningView() }
                 }

@@ -13,7 +13,6 @@ struct AppleIDView: View {
     var body: some View {
         Form {
             Section {
-                Image("Logo").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity)
                 Text("First turn on LocalDevVPN, then sign in.").font(.footnote)
             }
             Section {
