@@ -1,0 +1,57 @@
+name: Build Pairing Helper (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout GlassStore
+        uses: actions/checkout@v4
+        with:
+          path: glassstore
+
+      - name: Checkout idevice source
+        uses: actions/checkout@v4
+        with:
+          repository: jkcoxson/idevice
+          ref: v0.1.68
+          path: idevice
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build idevice tools for Windows
+        working-directory: idevice
+        run: cargo build --release -p idevice-tools
+
+      - name: Stage helper folder
+        shell: pwsh
+        run: |
+          $out = "helper"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item "idevice/target/release/idevice-tools.exe" $out
+          Copy-Item "idevice/target/release/idevice_id.exe" $out
+          Copy-Item "glassstore/GlassStore/Resources/THIRD_PARTY_LICENSES.txt" $out
+          Copy-Item "glassstore/PairingHelper/GlassStorePairingHelperWindows.py" $out
+
+      - name: Package helper
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pyinstaller
+          python -m PyInstaller --noconfirm --onefile --windowed --name GlassStorePairingHelper "helper/GlassStorePairingHelperWindows.py"
+          Copy-Item "dist/GlassStorePairingHelper.exe" "helper/"
+          Compress-Archive -Path "helper/*" -DestinationPath "GlassStore-Pairing-Helper-Windows.zip" -Force
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pairing-helper-windows-v1
+          name: GlassStore Pairing Helper for Windows
+          files: GlassStore-Pairing-Helper-Windows.zip
+          fail_on_unmatched_files: true
