@@ -1,0 +1,480 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0672613C7C63478690C02B03 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D7965BA5932C48AE88256CED /* Security.framework */; };
+		99AEEE4A0EC14DEB81FA738F /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5A4B3581D93040F98BD16CF6 /* SystemConfiguration.framework */; };
+		6077A02C3E1B47A7B696F5D4 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 317E7E06B2BB4BD2A3CF7C9C /* libresolv.tbd */; };
+		EBEAA57033374AD98468EAD5 /* libiconv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = FD2584105FAB4EDCBEF5519F /* libiconv.tbd */; };
+		4602EB03232342C0A42FF1ED /* libz.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 070476408545476583842D55 /* libz.tbd */; };
+		146C1507DF644AD68EFE385B /* IDevice.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 58DEA77717744A68A165F24C /* IDevice.xcframework */; settings = {ATTRIBUTES = (DoNotEmbed, ); }; };
+
+		F3B8966C8DBD4B9986F80A69 /* Zsign in Frameworks */ = {isa = PBXBuildFile; productRef = 862DB55A40EE49D48EF1CE5C /* Zsign */; };
+		E85676FAE91E49A5B5F9B949 /* OpenSSL in Frameworks */ = {isa = PBXBuildFile; productRef = 4D1F8D628B46449687550477 /* OpenSSL */; };
+		1EEA6B8695B04800989E64A3 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = F382D39D3DC34138A918925E /* ZIPFoundation */; };
+
+		13B0C2DBE28E41CA93270CBC /* GlassStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F474AF588933460B8C143411 /* GlassStyle.swift */; };
+		A59AB5F769514DB68E3AE3C1 /* GlassStoreApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2646E1EADE08473B87526459 /* GlassStoreApp.swift */; };
+		A9E64CFAD4104464BA1E08EF /* ExportDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6520D78A94234074B1E9D22C /* ExportDocument.swift */; };
+		D56E23E56FCF4D82B02FDE54 /* RecommendedSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB5E57B5D347459B8F90A7B1 /* RecommendedSource.swift */; };
+		C0180A6D2FE74D41A0AFAF77 /* SigningMethod.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83BD7C587F8743D58DD50F29 /* SigningMethod.swift */; };
+		ABE5DE901A7C471799152BAA /* StoreModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DA15FC7886143BCAC862237 /* StoreModels.swift */; };
+		F28D04BB4033434B9BDA1314 /* AnisetteClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B698A0F2C1F84D86B68E08F0 /* AnisetteClient.swift */; };
+		A09B3C958EB84F47A3FD2ABD /* AppInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11D773F3B4B64E4DAB127D8C /* AppInventory.swift */; };
+		B6C2072F4EEA46DB935F7E4C /* AppSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0005CB57C14DC1BEEAA8CB /* AppSnapshot.swift */; };
+		9F495EA2E5A14568B5302182 /* AppleDeveloperClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 013AD59546CB48B18C32E1DA /* AppleDeveloperClient.swift */; };
+		871CBAE4B0124AB5BC21AD02 /* AppleIDClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F59C4EB2E6475E82D1915C /* AppleIDClient.swift */; };
+		73ED3764E5684D399E20FD73 /* AppleSigningService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C76B13F9FD449689585D3E1 /* AppleSigningService.swift */; };
+		A16493380B2E476A8FB944E1 /* DeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D9D8C9E055474398ACD1C9 /* DeviceInfo.swift */; };
+		59E58CD4B1A042D594C3D2D1 /* DeviceInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC11A486109E4F5BB82387AA /* DeviceInstaller.swift */; };
+		4755CEFA59664EC28ACF7AD8 /* IPASigner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 719A9F1DC27F468C8495B62B /* IPASigner.swift */; };
+		CA01800C251F4432B7B3FD60 /* InstallRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD18158DB6054A9C8A57A77E /* InstallRouter.swift */; };
+		5971286C909B4FBAA1397C6A /* InstalledAppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35435B1DA0674DEC8A1DC1D2 /* InstalledAppStore.swift */; };
+		7239B395DA264AD19E77D9A3 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1250C4097FB4018B6F24018 /* Keychain.swift */; };
+		9945DDC0A99047FB9E9FC3C1 /* PairingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64E58A538F647B0A0A38556 /* PairingStore.swift */; };
+		BD4D63F499CC433BBC68DBAC /* RefreshScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A71175DDD1484DB41C93E8 /* RefreshScheduler.swift */; };
+		F90E68F5856141F79B70FB83 /* SRP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F5D98D73B64B1B9CCE0328 /* SRP.swift */; };
+		57EEDCDF6B5241B6957EE8CB /* SigningCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9F4F0EC1FA404DA2A2F83C /* SigningCredentials.swift */; };
+		2A455D2C707F42DA9AD416DE /* SourceLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3BBD091D444DDDB92FBFCA /* SourceLoader.swift */; };
+		FB6123CE3DE446E8AA176F02 /* TunnelManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D848992970AB48EAAC19BB4E /* TunnelManager.swift */; };
+		85857E6C5AC34CDBA2282A1C /* StoreModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109A7F1D02F845C89A81BC02 /* StoreModel.swift */; };
+		AD2FB8458E68408AAB9AC1B8 /* AppIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204352205E894CED945F84CD /* AppIconView.swift */; };
+		7E2E7D625BAC4D6EA362932C /* AppleIDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97FFA65EAA08496F99D7A444 /* AppleIDView.swift */; };
+		E8FD3BCDBE3241578D4ACDCE /* AppleSigningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C9051390914232991FA932 /* AppleSigningView.swift */; };
+		C29A7D92B81B4C10A25572D3 /* CreditsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB7BAE9575042C7A1824BBC /* CreditsView.swift */; };
+		A010A8C446C64EC69295827A /* CustomizeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33006DC01A7845DD91BB9336 /* CustomizeView.swift */; };
+		EC907F41DB9848338465C8BA /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B416718086D74A3B80505D06 /* HomeView.swift */; };
+		A88FDE69264D46EFB568AFE4 /* OnDeviceSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C128756140487EB98E1F74 /* OnDeviceSetupView.swift */; };
+		A82F2FCCAAE049F0A5DBA24C /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35343758AFA24511A6913568 /* PairingView.swift */; };
+		569FF75AFB63439DA0D1E2B3 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC0C29E71CA4B69A9836FB1 /* RootView.swift */; };
+		3E3EE89C22EF401285AF4762 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347B9A69DA944EB092FF01D8 /* SettingsView.swift */; };
+		1D2F522242EA404A8D3B908D /* SigningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C946D417A9D4ADF9A17A5DD /* SigningView.swift */; };
+		3CBF9B0A67204ED88486500D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FB5E6288789340DCB2657BEC /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D7965BA5932C48AE88256CED /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = Security.framework; sourceTree = SDKROOT; };
+		5A4B3581D93040F98BD16CF6 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = SystemConfiguration.framework; sourceTree = SDKROOT; };
+		317E7E06B2BB4BD2A3CF7C9C /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libresolv.tbd; path = libresolv.tbd; sourceTree = SDKROOT; };
+		FD2584105FAB4EDCBEF5519F /* libiconv.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libiconv.tbd; path = libiconv.tbd; sourceTree = SDKROOT; };
+		070476408545476583842D55 /* libz.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libz.tbd; path = libz.tbd; sourceTree = SDKROOT; };
+		58DEA77717744A68A165F24C /* IDevice.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = IDevice.xcframework; path = build/DeviceLibraries/IDevice.xcframework; sourceTree = "<group>"; };
+		F474AF588933460B8C143411 /* GlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Design/GlassStyle.swift"; sourceTree = "<group>"; };
+		2646E1EADE08473B87526459 /* GlassStoreApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/GlassStoreApp.swift"; sourceTree = "<group>"; };
+		6520D78A94234074B1E9D22C /* ExportDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Models/ExportDocument.swift"; sourceTree = "<group>"; };
+		CB5E57B5D347459B8F90A7B1 /* RecommendedSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Models/RecommendedSource.swift"; sourceTree = "<group>"; };
+		83BD7C587F8743D58DD50F29 /* SigningMethod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Models/SigningMethod.swift"; sourceTree = "<group>"; };
+		9DA15FC7886143BCAC862237 /* StoreModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Models/StoreModels.swift"; sourceTree = "<group>"; };
+		B698A0F2C1F84D86B68E08F0 /* AnisetteClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/AnisetteClient.swift"; sourceTree = "<group>"; };
+		11D773F3B4B64E4DAB127D8C /* AppInventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/AppInventory.swift"; sourceTree = "<group>"; };
+		8F0005CB57C14DC1BEEAA8CB /* AppSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/AppSnapshot.swift"; sourceTree = "<group>"; };
+		013AD59546CB48B18C32E1DA /* AppleDeveloperClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/AppleDeveloperClient.swift"; sourceTree = "<group>"; };
+		34F59C4EB2E6475E82D1915C /* AppleIDClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/AppleIDClient.swift"; sourceTree = "<group>"; };
+		0C76B13F9FD449689585D3E1 /* AppleSigningService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/AppleSigningService.swift"; sourceTree = "<group>"; };
+		A1D9D8C9E055474398ACD1C9 /* DeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/DeviceInfo.swift"; sourceTree = "<group>"; };
+		EC11A486109E4F5BB82387AA /* DeviceInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/DeviceInstaller.swift"; sourceTree = "<group>"; };
+		719A9F1DC27F468C8495B62B /* IPASigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/IPASigner.swift"; sourceTree = "<group>"; };
+		AD18158DB6054A9C8A57A77E /* InstallRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/InstallRouter.swift"; sourceTree = "<group>"; };
+		35435B1DA0674DEC8A1DC1D2 /* InstalledAppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/InstalledAppStore.swift"; sourceTree = "<group>"; };
+		E1250C4097FB4018B6F24018 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/Keychain.swift"; sourceTree = "<group>"; };
+		B64E58A538F647B0A0A38556 /* PairingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/PairingStore.swift"; sourceTree = "<group>"; };
+		14A71175DDD1484DB41C93E8 /* RefreshScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/RefreshScheduler.swift"; sourceTree = "<group>"; };
+		66F5D98D73B64B1B9CCE0328 /* SRP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/SRP.swift"; sourceTree = "<group>"; };
+		1C9F4F0EC1FA404DA2A2F83C /* SigningCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/SigningCredentials.swift"; sourceTree = "<group>"; };
+		4D3BBD091D444DDDB92FBFCA /* SourceLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/SourceLoader.swift"; sourceTree = "<group>"; };
+		D848992970AB48EAAC19BB4E /* TunnelManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Services/TunnelManager.swift"; sourceTree = "<group>"; };
+		109A7F1D02F845C89A81BC02 /* StoreModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/StoreModel.swift"; sourceTree = "<group>"; };
+		204352205E894CED945F84CD /* AppIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/AppIconView.swift"; sourceTree = "<group>"; };
+		97FFA65EAA08496F99D7A444 /* AppleIDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/AppleIDView.swift"; sourceTree = "<group>"; };
+		C9C9051390914232991FA932 /* AppleSigningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/AppleSigningView.swift"; sourceTree = "<group>"; };
+		2FB7BAE9575042C7A1824BBC /* CreditsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/CreditsView.swift"; sourceTree = "<group>"; };
+		33006DC01A7845DD91BB9336 /* CustomizeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/CustomizeView.swift"; sourceTree = "<group>"; };
+		B416718086D74A3B80505D06 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/HomeView.swift"; sourceTree = "<group>"; };
+		A9C128756140487EB98E1F74 /* OnDeviceSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/OnDeviceSetupView.swift"; sourceTree = "<group>"; };
+		35343758AFA24511A6913568 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/PairingView.swift"; sourceTree = "<group>"; };
+		EAC0C29E71CA4B69A9836FB1 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/RootView.swift"; sourceTree = "<group>"; };
+		347B9A69DA944EB092FF01D8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/SettingsView.swift"; sourceTree = "<group>"; };
+		3C946D417A9D4ADF9A17A5DD /* SigningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlassStoreAI/Views/SigningView.swift"; sourceTree = "<group>"; };
+		FB5E6288789340DCB2657BEC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "GlassStoreAI/Assets.xcassets"; sourceTree = "<group>"; };
+		A59E67231B1D4586B8A71A3C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GlassStoreAI/Info.plist"; sourceTree = "<group>"; };
+		7ED16F9E7DC44ABB8A81FC8E /* GlassStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Config/GlassStore.entitlements"; sourceTree = "<group>"; };
+		20297689B4EE4DD88D02ADD1 /* GlassStore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlassStore.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		769242F67186434EA0598395 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0672613C7C63478690C02B03 /* Security.framework in Frameworks */,
+				99AEEE4A0EC14DEB81FA738F /* SystemConfiguration.framework in Frameworks */,
+				6077A02C3E1B47A7B696F5D4 /* libresolv.tbd in Frameworks */,
+				EBEAA57033374AD98468EAD5 /* libiconv.tbd in Frameworks */,
+				4602EB03232342C0A42FF1ED /* libz.tbd in Frameworks */,
+				146C1507DF644AD68EFE385B /* IDevice.xcframework in Frameworks */,
+				F3B8966C8DBD4B9986F80A69 /* Zsign in Frameworks */,
+				E85676FAE91E49A5B5F9B949 /* OpenSSL in Frameworks */,
+				1EEA6B8695B04800989E64A3 /* ZIPFoundation in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5B9BD96016624F3CAAD651C5 = {
+			isa = PBXGroup;
+			children = (
+				EAECE8D259864A509FFFFA93 /* GlassStoreAI */,
+				53878A8F1EC14483BCE588E6 /* Config */,
+				EEFA77850EE744E9A9650892 /* Products */,
+				58DEA77717744A68A165F24C /* IDevice.xcframework */,
+			);
+			sourceTree = "<group>";
+		};
+		EAECE8D259864A509FFFFA93 /* GlassStoreAI */ = {
+			isa = PBXGroup;
+			children = (
+				F474AF588933460B8C143411 /* GlassStyle.swift */,
+				2646E1EADE08473B87526459 /* GlassStoreApp.swift */,
+				6520D78A94234074B1E9D22C /* ExportDocument.swift */,
+				CB5E57B5D347459B8F90A7B1 /* RecommendedSource.swift */,
+				83BD7C587F8743D58DD50F29 /* SigningMethod.swift */,
+				9DA15FC7886143BCAC862237 /* StoreModels.swift */,
+				B698A0F2C1F84D86B68E08F0 /* AnisetteClient.swift */,
+				11D773F3B4B64E4DAB127D8C /* AppInventory.swift */,
+				8F0005CB57C14DC1BEEAA8CB /* AppSnapshot.swift */,
+				013AD59546CB48B18C32E1DA /* AppleDeveloperClient.swift */,
+				34F59C4EB2E6475E82D1915C /* AppleIDClient.swift */,
+				0C76B13F9FD449689585D3E1 /* AppleSigningService.swift */,
+				A1D9D8C9E055474398ACD1C9 /* DeviceInfo.swift */,
+				EC11A486109E4F5BB82387AA /* DeviceInstaller.swift */,
+				719A9F1DC27F468C8495B62B /* IPASigner.swift */,
+				AD18158DB6054A9C8A57A77E /* InstallRouter.swift */,
+				35435B1DA0674DEC8A1DC1D2 /* InstalledAppStore.swift */,
+				E1250C4097FB4018B6F24018 /* Keychain.swift */,
+				B64E58A538F647B0A0A38556 /* PairingStore.swift */,
+				14A71175DDD1484DB41C93E8 /* RefreshScheduler.swift */,
+				66F5D98D73B64B1B9CCE0328 /* SRP.swift */,
+				1C9F4F0EC1FA404DA2A2F83C /* SigningCredentials.swift */,
+				4D3BBD091D444DDDB92FBFCA /* SourceLoader.swift */,
+				D848992970AB48EAAC19BB4E /* TunnelManager.swift */,
+				109A7F1D02F845C89A81BC02 /* StoreModel.swift */,
+				204352205E894CED945F84CD /* AppIconView.swift */,
+				97FFA65EAA08496F99D7A444 /* AppleIDView.swift */,
+				C9C9051390914232991FA932 /* AppleSigningView.swift */,
+				2FB7BAE9575042C7A1824BBC /* CreditsView.swift */,
+				33006DC01A7845DD91BB9336 /* CustomizeView.swift */,
+				B416718086D74A3B80505D06 /* HomeView.swift */,
+				A9C128756140487EB98E1F74 /* OnDeviceSetupView.swift */,
+				35343758AFA24511A6913568 /* PairingView.swift */,
+				EAC0C29E71CA4B69A9836FB1 /* RootView.swift */,
+				347B9A69DA944EB092FF01D8 /* SettingsView.swift */,
+				3C946D417A9D4ADF9A17A5DD /* SigningView.swift */,
+				FB5E6288789340DCB2657BEC /* Assets.xcassets */,
+				A59E67231B1D4586B8A71A3C /* Info.plist */,
+			);
+			name = GlassStoreAI;
+			sourceTree = "<group>";
+		};
+		53878A8F1EC14483BCE588E6 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				7ED16F9E7DC44ABB8A81FC8E /* GlassStore.entitlements */,
+			);
+			name = Config;
+			sourceTree = "<group>";
+		};
+		EEFA77850EE744E9A9650892 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				20297689B4EE4DD88D02ADD1 /* GlassStore.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		67BA1E1BDEE4499895B7D62A /* GlassStore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8878CD911AE34599A19A5463 /* Build configuration list for PBXNativeTarget "GlassStore" */;
+			buildPhases = (
+				882F105C156B4A19AC23A50D /* Sources */,
+				769242F67186434EA0598395 /* Frameworks */,
+				97B24C97095E40D5889EDC6E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GlassStore;
+			packageProductDependencies = (
+				862DB55A40EE49D48EF1CE5C /* Zsign */,
+				4D1F8D628B46449687550477 /* OpenSSL */,
+				F382D39D3DC34138A918925E /* ZIPFoundation */,
+			);
+			productName = GlassStore;
+			productReference = 20297689B4EE4DD88D02ADD1 /* GlassStore.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C492A36BCC6546518CB28578 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					67BA1E1BDEE4499895B7D62A = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = BCAC032C1920496EB5569BB6 /* Build configuration list for PBXProject "GlassStore" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5B9BD96016624F3CAAD651C5;
+			packageReferences = (
+				CF905373F1A940FC8A3E97C5 /* XCLocalSwiftPackageReference "Vendor/Zsign" */,
+				AD55BE86AA6041FE9A86FB42 /* XCRemoteSwiftPackageReference "OpenSSL" */,
+				EE0FA0AA5B404348BCEE26B3 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+			);
+			productRefGroup = EEFA77850EE744E9A9650892 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				67BA1E1BDEE4499895B7D62A /* GlassStore */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		97B24C97095E40D5889EDC6E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3CBF9B0A67204ED88486500D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		882F105C156B4A19AC23A50D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+13B0C2DBE28E41CA93270CBC /* GlassStyle.swift in Sources */ ,
+A59AB5F769514DB68E3AE3C1 /* GlassStoreApp.swift in Sources */ ,
+A9E64CFAD4104464BA1E08EF /* ExportDocument.swift in Sources */ ,
+D56E23E56FCF4D82B02FDE54 /* RecommendedSource.swift in Sources */ ,
+C0180A6D2FE74D41A0AFAF77 /* SigningMethod.swift in Sources */ ,
+ABE5DE901A7C471799152BAA /* StoreModels.swift in Sources */ ,
+F28D04BB4033434B9BDA1314 /* AnisetteClient.swift in Sources */ ,
+A09B3C958EB84F47A3FD2ABD /* AppInventory.swift in Sources */ ,
+B6C2072F4EEA46DB935F7E4C /* AppSnapshot.swift in Sources */ ,
+9F495EA2E5A14568B5302182 /* AppleDeveloperClient.swift in Sources */ ,
+871CBAE4B0124AB5BC21AD02 /* AppleIDClient.swift in Sources */ ,
+73ED3764E5684D399E20FD73 /* AppleSigningService.swift in Sources */ ,
+A16493380B2E476A8FB944E1 /* DeviceInfo.swift in Sources */ ,
+59E58CD4B1A042D594C3D2D1 /* DeviceInstaller.swift in Sources */ ,
+4755CEFA59664EC28ACF7AD8 /* IPASigner.swift in Sources */ ,
+CA01800C251F4432B7B3FD60 /* InstallRouter.swift in Sources */ ,
+5971286C909B4FBAA1397C6A /* InstalledAppStore.swift in Sources */ ,
+7239B395DA264AD19E77D9A3 /* Keychain.swift in Sources */ ,
+9945DDC0A99047FB9E9FC3C1 /* PairingStore.swift in Sources */ ,
+BD4D63F499CC433BBC68DBAC /* RefreshScheduler.swift in Sources */ ,
+F90E68F5856141F79B70FB83 /* SRP.swift in Sources */ ,
+57EEDCDF6B5241B6957EE8CB /* SigningCredentials.swift in Sources */ ,
+2A455D2C707F42DA9AD416DE /* SourceLoader.swift in Sources */ ,
+FB6123CE3DE446E8AA176F02 /* TunnelManager.swift in Sources */ ,
+85857E6C5AC34CDBA2282A1C /* StoreModel.swift in Sources */ ,
+AD2FB8458E68408AAB9AC1B8 /* AppIconView.swift in Sources */ ,
+7E2E7D625BAC4D6EA362932C /* AppleIDView.swift in Sources */ ,
+E8FD3BCDBE3241578D4ACDCE /* AppleSigningView.swift in Sources */ ,
+C29A7D92B81B4C10A25572D3 /* CreditsView.swift in Sources */ ,
+A010A8C446C64EC69295827A /* CustomizeView.swift in Sources */ ,
+EC907F41DB9848338465C8BA /* HomeView.swift in Sources */ ,
+A88FDE69264D46EFB568AFE4 /* OnDeviceSetupView.swift in Sources */ ,
+A82F2FCCAAE049F0A5DBA24C /* PairingView.swift in Sources */ ,
+569FF75AFB63439DA0D1E2B3 /* RootView.swift in Sources */ ,
+3E3EE89C22EF401285AF4762 /* SettingsView.swift in Sources */ ,
+1D2F522242EA404A8D3B908D /* SigningView.swift in Sources */ ,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2941683386FC4C30B2A2E1FB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F019BDFE8A6C4C18A2EB1B4C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4097FBAE4CFD4D1CA9FEF29F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/GlassStore.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GlassStoreAI/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "GlassStore AI";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.illia.glassstore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CEA89A4EAE944F429ABD9CDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/GlassStore.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GlassStoreAI/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "GlassStore AI";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.illia.glassstore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BCAC032C1920496EB5569BB6 /* Build configuration list for PBXProject "GlassStore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2941683386FC4C30B2A2E1FB /* Debug */,
+				F019BDFE8A6C4C18A2EB1B4C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8878CD911AE34599A19A5463 /* Build configuration list for PBXNativeTarget "GlassStore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4097FBAE4CFD4D1CA9FEF29F /* Debug */,
+				CEA89A4EAE944F429ABD9CDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		CF905373F1A940FC8A3E97C5 /* XCLocalSwiftPackageReference "Vendor/Zsign" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Vendor/Zsign;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AD55BE86AA6041FE9A86FB42 /* XCRemoteSwiftPackageReference "OpenSSL" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/krzyzanowskim/OpenSSL";
+			requirement = {
+				kind = exactVersion;
+				version = 3.6.5000;
+			};
+		};
+		EE0FA0AA5B404348BCEE26B3 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.9.20;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		862DB55A40EE49D48EF1CE5C /* Zsign */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CF905373F1A940FC8A3E97C5 /* XCLocalSwiftPackageReference "Vendor/Zsign" */;
+			productName = Zsign;
+		};
+		4D1F8D628B46449687550477 /* OpenSSL */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD55BE86AA6041FE9A86FB42 /* XCRemoteSwiftPackageReference "OpenSSL" */;
+			productName = OpenSSL;
+		};
+		F382D39D3DC34138A918925E /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EE0FA0AA5B404348BCEE26B3 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = C492A36BCC6546518CB28578 /* Project object */;
+}
