@@ -10,18 +10,22 @@ struct OnDeviceSetupView: View {
     @State private var port = "49152"
     var onReady: (() -> Void)?
 
+    private var pairingDone: Bool { PairingStore.load()?.format == .remote }
+
     var body: some View {
         Form {
-            Section { Image("Logo").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity) }
             Section {
-                Button("1. Enable LocalDevVPN") {
+                Image("Logo").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity)
+            }
+
+            Section {
+                Button("Open LocalDevVPN") {
                     guard let url = URL(string: "localdevvpn://enable") else { return }
                     UIApplication.shared.open(url) { opened in
-                        if !opened { errorText = "LocalDevVPN is not installed. Its App Store listing has been removed; see the local VPN setup notes or use a desktop installer." }
+                        if !opened { errorText = "LocalDevVPN is not installed on this iPhone." }
                     }
                 }
-                Link("Local VPN setup notes", destination: URL(string: "https://github.com/jkcoxson/LocalDevVPN")!)
-                Button(checking ? "Checking…" : "Check device connection") {
+                Button(checking ? "Checking…" : "Check connection") {
                     checking = true
                     Task {
                         defer { checking = false }
@@ -31,19 +35,43 @@ struct OnDeviceSetupView: View {
                 }
                 .disabled(checking || store.installInProgress)
                 LabeledContent("Connection", value: store.deviceConnectionStatus)
+            } header: {
+                Text("Step 1 · Turn on the VPN")
             } footer: {
-                Text("LocalDevVPN must already be installed or available in your App Store purchase history; it is no longer offered for new downloads. Keep its local connection enabled for installs and refreshes. Enable Developer Mode and trust your signing certificate when iOS asks.")
+                Text("Turn on LocalDevVPN and keep it on. Turn on Developer Mode in Settings → Privacy & Security → Developer Mode.")
             }
+
             Section {
-                NavigationLink("2. Sign in with Apple ID") { AppleIDView() }
-                NavigationLink("Developer team") { AppleSigningView() }
-                NavigationLink("3. Import remote pairing file") { PairingView() }
-                LabeledContent("Pairing", value: PairingStore.load()?.format == .remote ? "Remote pairing imported" : "Remote pairing required")
+                NavigationLink {
+                    PairingView()
+                } label: {
+                    Label(pairingDone ? "Pairing file imported" : "Import pairing file",
+                          systemImage: pairingDone ? "checkmark.circle.fill" : "doc.badge.plus")
+                }
+            } header: {
+                Text("Step 2 · Pairing file")
             } footer: {
-                Text("Use GlassStore Pairing Helper on your Mac once over USB, then AirDrop the private pairing file to this iPhone. The helper also supplies the device UDID. You can close the Mac helper after importing.")
+                Text("Choose the remote pairing file made by GlassStore Pairing Helper. A file from another tool is not enough.")
             }
+
             Section {
-                DisclosureGroup("Advanced connection settings") {
+                NavigationLink("Sign in with Apple ID") { AppleIDView() }
+                NavigationLink("Choose developer team") { AppleSigningView() }
+            } header: {
+                Text("Step 3 · Apple ID")
+            } footer: {
+                Text("Sign in once, then pick your developer team.")
+            }
+
+            if let onReady {
+                Section {
+                    Button("Continue to install") { dismiss(); onReady() }
+                        .disabled(!store.onDeviceSetupComplete)
+                }
+            }
+
+            Section {
+                DisclosureGroup("Advanced connection") {
                     TextField("VPN IPv4 address", text: $host)
                         .keyboardType(.decimalPad)
                         .textInputAutocapitalization(.never)
@@ -56,22 +84,16 @@ struct OnDeviceSetupView: View {
                     }
                 }
             }
-            if let onReady {
-                Section {
-                    Button("Continue to install") { dismiss(); onReady() }
-                        .disabled(!store.onDeviceSetupComplete)
-                }
-            }
         }
         .scrollContentBackground(.hidden)
         .background { GlassBackdrop().ignoresSafeArea() }
-        .navigationTitle("On-device installation")
+        .navigationTitle("Set up installs")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             host = store.deviceEndpoint.host
             port = String(store.deviceEndpoint.port)
         }
-        .alert("Device connection", isPresented: Binding(
+        .alert("Setup", isPresented: Binding(
             get: { errorText != nil }, set: { if !$0 { errorText = nil } }
         )) { Button("OK", role: .cancel) { errorText = nil } } message: { Text(errorText ?? "") }
     }

@@ -15,7 +15,7 @@ struct PairingView: View {
             Section {
                 LabeledContent("Status", value: store.pairingSummary ?? "Not imported")
                 LabeledContent("Device UDID") {
-                    Text(store.deviceUDID ?? "unavailable")
+                    Text(store.pairedUDID ?? "not in pairing file")
                         .font(.caption2.monospaced())
                         .textSelection(.enabled)
                 }

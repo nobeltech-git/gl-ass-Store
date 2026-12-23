@@ -18,11 +18,14 @@ enum PairingError: LocalizedError, Equatable {
     case notAPlist
     case missingKeys([String])
     case noRecord
+    case invalidRemote(String)
 
     var errorDescription: String? {
         switch self {
         case .noRecord:
             "Import a pairing record before exporting it."
+        case .invalidRemote(let reason):
+            "Remote pairing file is not valid: \(reason)."
         case .notAPlist:
             "Expected a remote pairing .plist or a legacy .mobiledevicepairing record with valid keys."
         case .missingKeys(let keys):
@@ -99,11 +102,27 @@ enum PairingStore {
         }
 
         if plist["identifier"] != nil || plist["private_key"] != nil {
-            guard let identifier = plist["identifier"] as? String, !identifier.isEmpty,
-                  let privateKey = plist["private_key"] as? Data, privateKey.count == 32,
-                  let publicKey = plist["public_key"] as? Data, publicKey.count == 32,
-                  let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey),
-                  key.publicKey.rawRepresentation == publicKey else { throw PairingError.notAPlist }
+            guard let identifier = plist["identifier"] as? String, !identifier.isEmpty else {
+                throw PairingError.invalidRemote("identifier is missing")
+            }
+            guard let privateKey = plist["private_key"] as? Data else {
+                throw PairingError.invalidRemote("private_key is missing or not data")
+            }
+            guard privateKey.count == 32 else {
+                throw PairingError.invalidRemote("private_key is \(privateKey.count) bytes, expected 32")
+            }
+            guard let publicKey = plist["public_key"] as? Data else {
+                throw PairingError.invalidRemote("public_key is missing or not data")
+            }
+            guard publicKey.count == 32 else {
+                throw PairingError.invalidRemote("public_key is \(publicKey.count) bytes, expected 32")
+            }
+            guard let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: privateKey) else {
+                throw PairingError.invalidRemote("private_key is not a valid Ed25519 key")
+            }
+            guard key.publicKey.rawRepresentation == publicKey else {
+                throw PairingError.invalidRemote("public_key does not match private_key")
+            }
             return PairingRecord(hostID: identifier, format: .remote, deviceUDID: plist["DeviceUDID"] as? String)
         }
 

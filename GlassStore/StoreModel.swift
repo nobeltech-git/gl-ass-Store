@@ -66,6 +66,9 @@ final class StoreModel: ObservableObject {
 
     var deviceUDID: String? { DeviceInfo.udid }
 
+    /// UDID of the iPhone this pairing file was created for.
+    var pairedUDID: String? { PairingStore.load()?.deviceUDID }
+
     var allApps: [StoreApp] { sources.flatMap(\.apps) }
 
     var searchResults: [StoreApp] {

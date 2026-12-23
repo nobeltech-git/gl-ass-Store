@@ -1,13 +1,14 @@
-
 {
-  "images": [
+  "images" : [
     {
-      "filename": "banana.png",
-      "idiom": "universal"
+      "filename" : "AppIcon.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
     }
   ],
-  "info": {
-    "author": "xcode",
-    "version": 1
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
   }
 }
