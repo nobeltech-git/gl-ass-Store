@@ -33,8 +33,6 @@ let package = Package(
 			],
 			path: ".",
 			exclude: [
-				"src/common/archive.cpp",
-				"src/zsign.cpp"
 			],
 			sources: [
 				"src/archo.cpp",

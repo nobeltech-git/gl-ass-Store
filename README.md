@@ -1,9 +1,9 @@
-# GlassStore AI – Ready Xcode Project (iOS 16.4)
+# GlassStore – Xcode Project (iOS 16.4)
 
 Open **GlassStore.xcodeproj** in Xcode.
 
 ## What is already included
-- All app sources (`GlassStoreAI/`)
+- All app sources (`GlassStore/`)
 - Info.plist + entitlements
 - Local package: `Vendor/Zsign`
 - Remote packages: OpenSSL 3.6.5000, ZIPFoundation 0.9.20
