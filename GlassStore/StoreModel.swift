@@ -491,10 +491,20 @@ final class StoreModel: ObservableObject {
 
     func loadSigningTeams() async throws {
         let session = try storedSession()
-        do { _ = try await teamName(session: session, anisette: fetchAnisette()) }
-        catch where error.localizedDescription.localizedCaseInsensitiveContains("session has expired") {
-            throw AppleDeveloperError.message("Apple reported the developer session as expired. Tap Reload teams; if it repeats, sign out and sign in again.")
+        var lastError: Error?
+        for attempt in 1...3 {
+            do {
+                _ = try await teamName(session: session, anisette: fetchAnisette())
+                lastError = nil
+                break
+            } catch let error as URLError where error.code == .timedOut {
+                lastError = error
+                if attempt < 3 { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+            } catch {
+                throw error
+            }
         }
+        if let lastError { throw lastError }
         appleSigningStatus = await AppleSigningService.shared.hasIdentity(dsid: session.dsid, teamID: signingTeamID)
             ? "Certificate ready" : "Not set up"
     }
