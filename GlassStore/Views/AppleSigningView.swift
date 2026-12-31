@@ -9,6 +9,7 @@ struct AppleSigningView: View {
     @State private var udid = ""
     @State private var isWorking = false
     @State private var errorText: String?
+    @State private var certificateToReplace: ListedCertificate?
 
     var body: some View {
         Form {
@@ -95,6 +96,30 @@ struct AppleSigningView: View {
                 } footer: {
                     Text("Creates a development certificate and registers this iPhone with Apple.")
                 }
+
+                if !store.replaceableCertificates.isEmpty {
+                    Section {
+                        ForEach(store.replaceableCertificates) { certificate in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(certificate.machineName)
+                                    if let date = certificate.expirationDate {
+                                        Text("Expires \(date.formatted(date: .abbreviated, time: .omitted))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Button("Replace", role: .destructive) { certificateToReplace = certificate }
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                    } header: {
+                        Text("Certificates on this Apple ID")
+                    } footer: {
+                        Text("Apple has no room for another certificate. Replace one you no longer need. Apps signed with it by SideStore, AltStore or another tool stop opening until that tool signs them again.")
+                    }
+                }
             }
         }
         .disabled(isWorking)
@@ -111,6 +136,14 @@ struct AppleSigningView: View {
         )) {
             Button("OK", role: .cancel) { errorText = nil }
         } message: { Text(errorText ?? "") }
+        .alert("Replace this certificate?", isPresented: Binding(
+            get: { certificateToReplace != nil }, set: { if !$0 { certificateToReplace = nil } }
+        ), presenting: certificateToReplace) { certificate in
+            Button("Replace", role: .destructive) { Task { await replace(certificate) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { certificate in
+            Text("“\(certificate.machineName)” will be revoked at Apple. This cannot be undone. Apps signed with it stop opening until they are signed again.")
+        }
     }
 
     private func signIn() async {
@@ -140,6 +173,13 @@ struct AppleSigningView: View {
             try await store.loadSigningTeams()
             teamID = store.signingTeamID
         } catch { errorText = error.localizedDescription }
+    }
+
+    private func replace(_ certificate: ListedCertificate) async {
+        isWorking = true
+        defer { isWorking = false }
+        do { try await store.replaceCertificate(certificate) }
+        catch { errorText = error.localizedDescription }
     }
 
     private func finishSetup() async {

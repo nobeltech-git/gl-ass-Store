@@ -39,6 +39,8 @@ final class StoreModel: ObservableObject {
     @Published var pairingSummary: String?
     @Published private(set) var developerTeams: [DeveloperTeam] = []
     @Published var appleSigningStatus = "Not set up"
+    /// Filled when Apple has no room for a new certificate.
+    @Published private(set) var replaceableCertificates: [ListedCertificate] = []
     @Published private(set) var managedApps: [InstalledAppRecord] = []
     @Published private(set) var installInProgress = false
     @Published private(set) var installationMessage = "Ready"
@@ -463,6 +465,7 @@ final class StoreModel: ObservableObject {
     func signOut() {
         Keychain.delete(account: Self.sessionAccount)
         developerTeams = []
+        replaceableCertificates = []
         appleSigningStatus = "Not set up"
         pending = nil
         authState = .signedOut
@@ -565,13 +568,37 @@ final class StoreModel: ObservableObject {
 
     func prepareAppleSigning() async throws {
         appleSigningStatus = "Requesting certificate and registering device…"
+        replaceableCertificates = []
         do {
-            try await AppleSigningService.shared.prepare(context: appleSigningContext())
+            let context = try await appleSigningContext()
+            do {
+                try await AppleSigningService.shared.prepare(context: context)
+            } catch AppleDeveloperError.response(AppleDeveloperError.certificateLimit, let message) {
+                let certificates = try await AppleSigningService.shared.certificates(context: context)
+                guard !certificates.isEmpty else {
+                    throw AppleDeveloperError.message("Apple says: \(message) It lists no certificate to replace, so try again in a few minutes.")
+                }
+                replaceableCertificates = certificates
+                appleSigningStatus = "Choose a certificate to replace"
+                return
+            }
             appleSigningStatus = "Certificate ready"
         } catch {
             appleSigningStatus = "Setup failed"
             throw error
         }
+    }
+
+    /// Revokes the certificate the user chose, then finishes the setup.
+    func replaceCertificate(_ certificate: ListedCertificate) async throws {
+        appleSigningStatus = "Removing the old certificate…"
+        do {
+            try await AppleSigningService.shared.revoke(serialNumber: certificate.serialNumber, context: appleSigningContext())
+        } catch {
+            appleSigningStatus = "Setup failed"
+            throw error
+        }
+        try await prepareAppleSigning()
     }
 
     private func restoreAuth() {

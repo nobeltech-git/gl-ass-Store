@@ -54,6 +54,11 @@ private actor DeveloperServerMock {
             result["appId"] = ["appIdId": "APP-ID", "identifier": "com.glassstore.fixture.gs.testteam01"]
         case "downloadTeamProvisioningProfile.action":
             result["provisioningProfile"] = ["encodedProfile": profile]
+        case "listAllDevelopmentCerts.action":
+            result["certificates"] = quotaError ? [["serialNum": "OLD-SERIAL", "machineName": "Other tool", "certContent": certificate,
+                                                    "expirationDate": Date(timeIntervalSince1970: 1_800_000_000)] as [String: Any]] : []
+        case "revokeDevelopmentCert.action":
+            quotaError = false
         case "submitDevelopmentCSR.action":
             if quotaError {
                 result = ["resultCode": 7460, "userString": "Development certificate limit reached"]
@@ -142,6 +147,26 @@ final class AppleSigningTests: XCTestCase {
         XCTAssertNotNil(try storage.load(AppleSigningService.identityAccount(dsid: dsid, teamID: team)))
         let submissions = try await mock.submissions()
         XCTAssertEqual(submissions.count, 1)
+    }
+
+    func testRevokingTheChosenCertificateMakesRoom() async throws {
+        let storage = MemorySigningStorage()
+        try seedPending(storage, issued: false)
+        let mock = try DeveloperServerMock(certificate: fixture("synthetic.cer"), profile: fixture("synthetic.apple.mobileprovision"), quotaError: true)
+        let service = AppleSigningService(storage: storage)
+        let context = context(mock: mock)
+        do {
+            try await service.prepare(context: context)
+            XCTFail("Certificate limit must be surfaced")
+        } catch AppleDeveloperError.response(let code, _) { XCTAssertEqual(code, AppleDeveloperError.certificateLimit) }
+
+        let listed = try await service.certificates(context: context)
+        XCTAssertEqual(listed.map(\.serialNumber), ["OLD-SERIAL"])
+        XCTAssertEqual(listed.first?.machineName, "Other tool")
+        XCTAssertNotNil(listed.first?.expirationDate)
+        try await service.revoke(serialNumber: "OLD-SERIAL", context: context)
+        try await service.prepare(context: context)
+        XCTAssertNotNil(try storage.load(AppleSigningService.identityAccount(dsid: dsid, teamID: team)))
     }
 
     func testAppleRefusalsAreToldApart() throws {

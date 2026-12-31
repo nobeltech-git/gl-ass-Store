@@ -18,8 +18,13 @@ enum AppleDeveloperError: LocalizedError {
     case invalidResponse
     case message(String)
 
+    /// The code for "this team has no room for another certificate".
+    static let certificateLimit = 7460
+
     var errorDescription: String? {
         switch self {
+        case .response(Self.certificateLimit, _):
+            "This Apple ID has no room for another development certificate. Open Settings → Apple ID & team, tap Finish setup, and choose an old certificate to replace."
         case .response(let code, let message): "Apple developer services: \(message) (\(code))."
         case .invalidResponse: "Apple returned an incomplete developer-service response. Sign in again or try later."
         case .message(let text): text
@@ -43,6 +48,27 @@ struct DeveloperCertificate: Decodable, Sendable {
     var bytes: Data? { certContent ?? certificateContent ?? attributes?.certificateContent }
 }
 
+/// A development certificate as the team's list shows it.
+struct ListedCertificate: Decodable, Sendable, Identifiable, Equatable {
+    let serialNumber: String
+    let machineName: String
+    let expirationDate: Date?
+
+    var id: String { serialNumber }
+
+    private enum CodingKeys: String, CodingKey { case serialNumber, serialNum, machineName, name, expirationDate }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func text(_ key: CodingKeys) -> String? {
+            (try? values.decode(String.self, forKey: key)).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        serialNumber = text(.serialNumber) ?? text(.serialNum) ?? ""
+        machineName = text(.machineName) ?? text(.name) ?? "Unnamed certificate"
+        expirationDate = try? values.decode(Date.self, forKey: .expirationDate)
+    }
+}
+
 struct DeveloperAppID: Decodable, Sendable {
     let appIdId: String
     let identifier: String
@@ -62,13 +88,14 @@ struct DeveloperServiceResponse: Decodable, Sendable {
     let appId: DeveloperAppID?
     let provisioningProfile: Profile?
     let data: [DeveloperCertificate]?
+    let certificates: [ListedCertificate]?
     let errors: [ServiceError]?
 
     struct Profile: Decodable, Sendable { let encodedProfile: Data }
     struct ServiceError: Decodable, Sendable { let title: String?; let detail: String? }
 
     private enum CodingKeys: String, CodingKey {
-        case resultCode, userString, resultString, certRequest, devices, appIds, appId, provisioningProfile, data, errors
+        case resultCode, userString, resultString, certRequest, devices, appIds, appId, provisioningProfile, data, certificates, errors
     }
 
     init(from decoder: Decoder) throws {
@@ -88,6 +115,7 @@ struct DeveloperServiceResponse: Decodable, Sendable {
         appId = try values.decodeIfPresent(DeveloperAppID.self, forKey: .appId)
         provisioningProfile = try values.decodeIfPresent(Profile.self, forKey: .provisioningProfile)
         data = try values.decodeIfPresent([DeveloperCertificate].self, forKey: .data)
+        certificates = try values.decodeIfPresent([ListedCertificate].self, forKey: .certificates)
         errors = try values.decodeIfPresent([ServiceError].self, forKey: .errors)
     }
 
@@ -114,7 +142,8 @@ struct AppleDeveloperClient: Sendable {
     }
 
     func request(_ action: String, teamID: String, fields: [String: String] = [:]) async throws -> DeveloperServiceResponse {
-        let allowed = ["listDevices", "addDevice", "submitDevelopmentCSR", "listAppIds", "addAppId", "downloadTeamProvisioningProfile"]
+        let allowed = ["listDevices", "addDevice", "submitDevelopmentCSR", "listAppIds", "addAppId", "downloadTeamProvisioningProfile",
+                       "listAllDevelopmentCerts", "revokeDevelopmentCert"]
         guard allowed.contains(action) else { throw AppleDeveloperError.invalidResponse }
         let address = "https://developerservices2.apple.com/services/\(AppleAuthConfig.developerProtocolVersion)/ios/\(action).action?clientId=\(AppleAuthConfig.developerClientID)"
         var body = fields

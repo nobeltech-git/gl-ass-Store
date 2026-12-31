@@ -74,6 +74,20 @@ actor AppleSigningService {
         try await registerDevice(context: context)
     }
 
+    /// The certificates that take up the team's room, for the user to choose from.
+    func certificates(context: AppleSigningContext) async throws -> [ListedCertificate] {
+        let result = try await context.client.request("listAllDevelopmentCerts", teamID: context.teamID)
+        return (result.certificates ?? []).filter { !$0.serialNumber.isEmpty }
+    }
+
+    /// Only ever called for a certificate the user picked and confirmed: apps that
+    /// another tool signed with it stop opening.
+    func revoke(serialNumber: String, context: AppleSigningContext) async throws {
+        try begin(context)
+        defer { busy = false }
+        _ = try await context.client.request("revokeDevelopmentCert", teamID: context.teamID, fields: ["serialNumber": serialNumber])
+    }
+
     func credentials(originalBundleID: String, appName: String, context: AppleSigningContext) async throws -> SigningCredentials {
         try begin(context)
         defer { busy = false }
@@ -132,7 +146,13 @@ actor AppleSigningService {
     /// The certificate Apple issued for a pending request, if the team lists it.
     private func issuedCertificate(for pending: PendingSigningRequest, context: AppleSigningContext) async throws -> Data? {
         let certificates = try await context.client.certificates(teamID: context.teamID)
-        guard let match = certificates.first(where: { $0.machineIdentifier == pending.machineID }) else { return nil }
+        // By name, else by key: only our own certificate fits the pending private key.
+        guard let match = certificates.first(where: { $0.machineIdentifier == pending.machineID })
+                ?? certificates.first(where: { certificate in
+                    certificate.bytes.flatMap {
+                        ProvisioningIdentity.pkcs12(privateKey: pending.material.privateKey, certificate: $0, password: "check")
+                    } != nil
+                }) else { return nil }
         guard let bytes = match.bytes else {
             throw AppleDeveloperError.message("Apple issued the pending certificate but did not return its contents. Retry later; no replacement was requested.")
         }
