@@ -40,7 +40,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Anisette")
                 } footer: {
-                    Text("Apple binds sign-in to a machine identity produced by an anisette server. Default is the public SideStore instance; you can self-host one.")
+                    Text("Apple binds sign-in to a machine identity produced by an anisette server. The other public servers stand in when the default does not answer. A server you host yourself must support anisette v3, and is used alone.")
                 }
 
                 Section {

@@ -129,6 +129,16 @@ actor AppleSigningService {
         }
     }
 
+    /// The certificate Apple issued for a pending request, if the team lists it.
+    private func issuedCertificate(for pending: PendingSigningRequest, context: AppleSigningContext) async throws -> Data? {
+        let certificates = try await context.client.certificates(teamID: context.teamID)
+        guard let match = certificates.first(where: { $0.machineIdentifier == pending.machineID }) else { return nil }
+        guard let bytes = match.bytes else {
+            throw AppleDeveloperError.message("Apple issued the pending certificate but did not return its contents. Retry later; no replacement was requested.")
+        }
+        return bytes
+    }
+
     private func identity(context: AppleSigningContext) async throws -> AppleSigningIdentity {
         let account = Self.identityAccount(dsid: context.client.session.dsid, teamID: context.teamID)
         let pendingAccount = Self.pendingAccount(dsid: context.client.session.dsid, teamID: context.teamID)
@@ -152,22 +162,26 @@ actor AppleSigningService {
             resuming = false
         }
 
-        if pending.issuedCertificate == nil, resuming {
-            let certificates = try await context.client.certificates(teamID: context.teamID)
-            if let recovered = certificates.first(where: { $0.machineIdentifier == pending.machineID }) {
-                guard let bytes = recovered.bytes else {
-                    throw AppleDeveloperError.message("Apple issued the pending certificate but did not return its contents. Retry later; no replacement was requested.")
-                }
-                pending.issuedCertificate = bytes
-                try storage.save(JSONEncoder().encode(pending), account: pendingAccount)
-            }
+        if pending.issuedCertificate == nil, resuming,
+           let recovered = try await issuedCertificate(for: pending, context: context) {
+            pending.issuedCertificate = recovered
+            try storage.save(JSONEncoder().encode(pending), account: pendingAccount)
         }
         if pending.issuedCertificate == nil {
             guard let csr = String(data: pending.material.csr, encoding: .utf8) else { throw AppleDeveloperError.invalidResponse }
             let response = try await context.client.request("submitDevelopmentCSR", teamID: context.teamID,
                 fields: ["csrContent": csr, "machineId": pending.machineID,
                          "machineName": "GlassStore " + String(context.deviceName.prefix(50))])
-            guard let certificate = response.certRequest?.bytes else { throw AppleDeveloperError.invalidResponse }
+            // Apple's answer usually only acknowledges the request; the certificate
+            // itself is then in the team's list, sometimes a moment later.
+            var certificate = response.certRequest?.bytes
+            for delay in [0, 2, 4] as [UInt64] where certificate == nil {
+                try await Task.sleep(nanoseconds: delay * 1_000_000_000)
+                certificate = try await issuedCertificate(for: pending, context: context)
+            }
+            guard let certificate else {
+                throw AppleDeveloperError.message("Apple issued a certificate but does not list it yet. Try again in a minute; the same request is resumed.")
+            }
             pending.issuedCertificate = certificate
             try storage.save(JSONEncoder().encode(pending), account: pendingAccount)
         }

@@ -470,9 +470,13 @@ final class SRPClient {
 
     /// Generates the client ephemeral key pair and returns the 256-byte public key A.
     func startAuthentication() -> Data? {
-        let a = BigUInt.random(bitWidth: 256)
-        let aLimbs = mont.power(base: gLimbs, exponent: a)
-        let aValue = BigUInt(limbs: aLimbs)
+        // Apple hashes A without leading zeros. A full-width one avoids the difference.
+        var a = BigUInt.random(bitWidth: 256)
+        var aValue = BigUInt(limbs: mont.power(base: gLimbs, exponent: a))
+        while aValue.bitLength <= (SRPClient.groupSize - 1) * 8 {
+            a = BigUInt.random(bitWidth: 256)
+            aValue = BigUInt(limbs: mont.power(base: gLimbs, exponent: a))
+        }
         self.privateKey = a
         self.publicKey = aValue
         return aValue.serialize(paddedTo: SRPClient.groupSize)
@@ -491,7 +495,7 @@ final class SRPClient {
         guard !(bValue % n).isZero else { return nil }
 
         let aData = publicKey.serialize(paddedTo: SRPClient.groupSize)
-        let u = BigUInt(data: GSACrypto.sha256(aData + bData))
+        let u = BigUInt(data: GSACrypto.sha256(aData + bValue.serialize(paddedTo: SRPClient.groupSize)))
         guard !u.isZero else { return nil }
 
         let h1 = GSACrypto.sha256(Data(":".utf8) + password)
@@ -504,7 +508,9 @@ final class SRPClient {
 
         let exponent = a + u * x
         let sLimbs = mont.power(base: baseLimbs, exponent: exponent)
-        let sBytes = BigUInt(limbs: sLimbs).serialize(paddedTo: SRPClient.groupSize)
+        // K hashes S without leading zeros.
+        let sValue = BigUInt(limbs: sLimbs)
+        let sBytes = sValue.serialize(paddedTo: (sValue.bitLength + 7) / 8)
         let sessionKey = GSACrypto.sha256(sBytes)
         self.sessionKeyData = sessionKey
 

@@ -52,6 +52,7 @@ final class StoreModel: ObservableObject {
     private static let sourcesKey = "com.illia.glassstore.sourceURLs"
     private static let anisetteKey = "com.illia.glassstore.anisetteServer"
     private static let sessionAccount = "appleSession"
+    private static let identityAccount = "anisetteIdentity"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -397,17 +398,19 @@ final class StoreModel: ObservableObject {
     // MARK: - Anisette
 
     func checkAnisette() async {
+        anisetteStatus = "Checking…"
         do {
-            let data = try await AnisetteClient.fetch(server: anisetteServer)
-            anisetteStatus = "OK · machine \(String(data.machineID.prefix(8)))…"
+            let info = try await AnisetteClient.advertised(by: anisetteServer)
+            anisetteStatus = "OK · \(info.clientInfo.prefix { $0 != ">" }.dropFirst())"
         } catch {
             anisetteStatus = error.localizedDescription
         }
     }
 
-    private func fetchAnisette() async throws -> AnisetteData {
+    private func fetchAnisette(for session: AppleSession) async throws -> AnisetteData {
+        guard let identity = session.identity else { throw AnisetteError.identityLost }
         do {
-            let data = try await AnisetteClient.fetch(server: anisetteServer)
+            let data = try await AnisetteClient.headers(for: identity, preferred: anisetteServer)
             anisetteStatus = "OK"
             return data
         } catch {
@@ -419,15 +422,13 @@ final class StoreModel: ObservableObject {
     // MARK: - Apple ID
 
     func signIn(email: String, password: String) async throws {
-        let anisette = try await fetchAnisette()
-        let outcome = try await AppleAuthService.signIn(email: email, password: password, anisette: anisette)
-
+        let saved = Keychain.load(account: Self.identityAccount)
+            .flatMap { try? JSONDecoder().decode(AnisetteIdentity.self, from: $0) }
+        let outcome = try await AppleAuthService.signIn(email: email, password: password,
+                                                        anisetteServer: anisetteServer, savedIdentity: saved)
         switch outcome {
         case .signedIn(let session):
-            let team = try? await teamName(session: session, anisette: anisette)
-            try save(session)
-            pending = nil
-            authState = .signedIn(account: session.account, team: team)
+            try await completeSignIn(session)
 
         case .needsTwoFactor(let pendingSession, let hint):
             pending = pendingSession
@@ -437,12 +438,21 @@ final class StoreModel: ObservableObject {
 
     func submitCode(_ code: String) async throws {
         guard let pending else { throw AppleAuthError.noPendingSession }
-        let anisette = try await fetchAnisette()
-        let session = try await AppleAuthService.verifyTwoFactor(code: code, pending: pending, anisette: anisette)
-        let team = try? await teamName(session: session, anisette: anisette)
+        try await completeSignIn(try await AppleAuthService.verifyTwoFactor(code: code, pending: pending, anisetteServer: anisetteServer))
+    }
+
+    private func completeSignIn(_ session: AppleSession) async throws {
         try save(session)
-        self.pending = nil
-        authState = .signedIn(account: session.account, team: team)
+        pending = nil
+        authState = .signedIn(account: session.account, team: nil)
+        // The sign-in itself worked, so a problem from here on must not undo it,
+        // but it has to be seen: nothing can be signed without a team.
+        do {
+            let team = try await teamName(session: session, anisette: fetchAnisette(for: session))
+            authState = .signedIn(account: session.account, team: team)
+        } catch {
+            lastError = "Signed in, but the developer team could not be loaded: \(error.localizedDescription)"
+        }
     }
 
     func cancelPendingSignIn() {
@@ -470,6 +480,20 @@ final class StoreModel: ObservableObject {
 
     private func save(_ session: AppleSession) throws {
         try Keychain.save(JSONEncoder().encode(session), account: Self.sessionAccount)
+        // Kept after signing out as well, so that signing in again is not a new
+        // machine to Apple (and usually needs no new code).
+        if let identity = session.identity {
+            try Keychain.save(JSONEncoder().encode(identity), account: Self.identityAccount)
+        }
+    }
+
+    /// The saved session, with its developer token renewed when that has run out.
+    private func currentSession() async throws -> AppleSession {
+        let session = try storedSession()
+        guard session.needsRenewal else { return session }
+        let renewed = try await AppleAuthService.renew(session, anisetteServer: anisetteServer)
+        try save(renewed)
+        return renewed
     }
 
     private func storedSession() throws -> AppleSession {
@@ -490,11 +514,11 @@ final class StoreModel: ObservableObject {
     }
 
     func loadSigningTeams() async throws {
-        let session = try storedSession()
+        let session = try await currentSession()
         var lastError: Error?
         for attempt in 1...3 {
             do {
-                _ = try await teamName(session: session, anisette: fetchAnisette())
+                _ = try await teamName(session: session, anisette: fetchAnisette(for: session))
                 lastError = nil
                 break
             } catch let error as URLError where error.code == .timedOut {
@@ -523,15 +547,18 @@ final class StoreModel: ObservableObject {
     }
 
     func appleSigningContext() async throws -> AppleSigningContext {
-        let session = try storedSession()
-        let anisette = try await fetchAnisette()
+        let session = try await currentSession()
+        let anisette = try await fetchAnisette(for: session)
         let teams = try await AppleAuthService.teams(session: session, anisette: anisette)
         guard teams.contains(where: { $0.teamID == signingTeamID }) else {
             throw AppleDeveloperError.message("Open Apple ID signing settings and select a developer team.")
         }
         let server = anisetteServer
         let client = AppleDeveloperClient(session: session, anisette: anisette,
-            anisetteProvider: { try await AnisetteClient.fetch(server: server) })
+            anisetteProvider: {
+                guard let identity = session.identity else { throw AnisetteError.identityLost }
+                return try await AnisetteClient.headers(for: identity, preferred: server)
+            })
         return AppleSigningContext(client: client,
             teamID: signingTeamID, deviceUDID: registrationUDID, deviceName: DeviceInfo.name)
     }
@@ -549,7 +576,9 @@ final class StoreModel: ObservableObject {
 
     private func restoreAuth() {
         guard let data = Keychain.load(account: Self.sessionAccount),
-              let session = try? JSONDecoder().decode(AppleSession.self, from: data) else {
+              let session = try? JSONDecoder().decode(AppleSession.self, from: data),
+              // Sessions from before 0.5.0 lack the identity they need to work.
+              session.identity != nil else {
             authState = .signedOut
             return
         }

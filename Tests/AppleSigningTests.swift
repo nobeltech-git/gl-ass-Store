@@ -18,8 +18,13 @@ private actor DeveloperServerMock {
     var registered = false
     var appAdded = false
     var requests: [URLRequest] = []
+    /// As Apple usually does: the answer to a CSR only acknowledges it, and the
+    /// certificate appears in the team's list afterwards.
+    var listsCertificateOnlyAfterRequest = false
+    private var submitted = false
 
-    init(certificate: Data, profile: Data, quotaError: Bool = false) {
+    init(certificate: Data, profile: Data, quotaError: Bool = false, listsCertificateOnlyAfterRequest: Bool = false) {
+        self.listsCertificateOnlyAfterRequest = listsCertificateOnlyAfterRequest
         self.certificate = certificate
         self.profile = profile
         self.quotaError = quotaError
@@ -30,7 +35,7 @@ private actor DeveloperServerMock {
         let url = try XCTUnwrap(request.url)
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
         if url.lastPathComponent == "certificates" {
-            let certificates: [[String: Any]] = quotaError ? [] : [[
+            let certificates: [[String: Any]] = quotaError || (listsCertificateOnlyAfterRequest && !submitted) ? [] : [[
                 "id": "CERT-ID", "attributes": ["machineId": "PENDING-MACHINE", "certificateContent": certificate.base64EncodedString()]
             ]]
             return (try JSONSerialization.data(withJSONObject: ["data": certificates]), response)
@@ -52,6 +57,9 @@ private actor DeveloperServerMock {
         case "submitDevelopmentCSR.action":
             if quotaError {
                 result = ["resultCode": 7460, "userString": "Development certificate limit reached"]
+            } else if listsCertificateOnlyAfterRequest {
+                submitted = true
+                result["certRequest"] = ["certRequestId": "REQUEST-ID"]
             } else {
                 result["certRequest"] = ["certContent": certificate]
             }
@@ -123,6 +131,48 @@ final class AppleSigningTests: XCTestCase {
         XCTAssertEqual(paths.filter { $0 == "addDevice.action" }.count, 1)
         XCTAssertEqual(paths.filter { $0 == "addAppId.action" }.count, 1)
         XCTAssertFalse(paths.contains("submitDevelopmentCSR.action"))
+    }
+
+    func testCertificateIsTakenFromTheListWhenTheRequestIsOnlyAcknowledged() async throws {
+        let storage = MemorySigningStorage()
+        try seedPending(storage, issued: false)
+        let mock = try DeveloperServerMock(certificate: fixture("synthetic.cer"), profile: fixture("synthetic.apple.mobileprovision"),
+                                           listsCertificateOnlyAfterRequest: true)
+        try await AppleSigningService(storage: storage).prepare(context: context(mock: mock))
+        XCTAssertNotNil(try storage.load(AppleSigningService.identityAccount(dsid: dsid, teamID: team)))
+        let submissions = try await mock.submissions()
+        XCTAssertEqual(submissions.count, 1)
+    }
+
+    func testAppleRefusalsAreToldApart() throws {
+        func error(_ code: Int) -> AppleAuthError? {
+            do { try AppleAuthService.checkStatus(["Status": ["ec": code, "em": "text"]]); return nil }
+            catch { return error as? AppleAuthError }
+        }
+        XCTAssertNil(error(0))
+        // The account's fault: another attempt could lock it.
+        for code in [-20101, -22406, -20970, -20209, -22411] {
+            XCTAssertFalse(AppleAuthService.mayTryAnother(after: try XCTUnwrap(error(code))), "\(code)")
+        }
+        // The machine identity's fault: another one may be accepted.
+        for code in [-29004, -80045, -80046, -23782, -22410] {
+            XCTAssertTrue(AppleAuthService.mayTryAnother(after: try XCTUnwrap(error(code))), "\(code)")
+        }
+    }
+
+    func testAnisetteServerOrderAndIdentityFormat() {
+        let known = AnisetteClient.servers(preferred: " https://ani.iloader.app/ ")
+        XCTAssertEqual(known.first, "https://ani.iloader.app")
+        XCTAssertEqual(Set(known), Set(AnisetteClient.knownServers))
+        XCTAssertEqual(AnisetteClient.servers(preferred: "https://ani.example.com"), ["https://ani.example.com"])
+        XCTAssertEqual(AnisetteIdentity.uuidString(Data(0..<16)), "00010203-0405-0607-0809-0a0b0c0d0e0f")
+    }
+
+    func testSessionsSavedByOlderVersionsStillDecode() throws {
+        let old = Data(#"{"account":"a","dsid":"1","authToken":"t","sessionID":"","scnt":""}"#.utf8)
+        let session = try JSONDecoder().decode(AppleSession.self, from: old)
+        XCTAssertNil(session.identity)
+        XCTAssertFalse(session.needsRenewal)
     }
 
     func testQuotaFailureRetainsSamePrivateKeyAndCSRWithoutRevocation() async throws {
