@@ -1,4 +1,5 @@
 #import "provisioning.hpp"
+#include <openssl/bn.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/pkcs12.h>
@@ -63,4 +64,31 @@ NSData *GSCreatePKCS12(NSData *privateKey, NSData *certificate, NSString *passwo
     std::unique_ptr<BIO, decltype(&BIO_free)> output(BIO_new(BIO_s_mem()), BIO_free);
     if (!p12 || !output || i2d_PKCS12_bio(output.get(), p12.get()) != 1) return nil;
     return ReadBIO(output.get());
+}
+
+NSData *GSRepackPKCS12(NSData *data, NSString *password, NSString *newPassword) {
+    if (data.length == 0 || data.length > INT_MAX) return nil;
+    const unsigned char *bytes = (const unsigned char *)data.bytes;
+    Owned<PKCS12, PKCS12_free> source(d2i_PKCS12(nullptr, &bytes, (long)data.length), PKCS12_free);
+    EVP_PKEY *parsedKey = nullptr;
+    X509 *parsedCert = nullptr;
+    if (!source || PKCS12_parse(source.get(), password.UTF8String, &parsedKey, &parsedCert, nullptr) != 1) return nil;
+    Owned<EVP_PKEY, EVP_PKEY_free> key(parsedKey, EVP_PKEY_free);
+    Owned<X509, X509_free> cert(parsedCert, X509_free);
+    if (!key || !cert) return nil;
+    Owned<PKCS12, PKCS12_free> p12(PKCS12_create(newPassword.UTF8String, "GlassStore", key.get(), cert.get(), nullptr, 0, 0, 0, 0, 0), PKCS12_free);
+    std::unique_ptr<BIO, decltype(&BIO_free)> output(BIO_new(BIO_s_mem()), BIO_free);
+    if (!p12 || !output || i2d_PKCS12_bio(output.get(), p12.get()) != 1) return nil;
+    return ReadBIO(output.get());
+}
+
+NSString *GSCertificateSerial(NSData *certificate) {
+    Owned<X509, X509_free> cert(ReadCertificate(certificate), X509_free);
+    if (!cert) return nil;
+    std::unique_ptr<BIGNUM, decltype(&BN_free)> number(ASN1_INTEGER_to_BN(X509_get0_serialNumber(cert.get()), nullptr), BN_free);
+    char *text = number ? BN_bn2hex(number.get()) : nullptr;
+    if (!text) return nil;
+    NSString *serial = [NSString stringWithUTF8String:text];
+    OPENSSL_free(text);
+    return serial;
 }

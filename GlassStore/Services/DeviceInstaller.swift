@@ -151,4 +151,57 @@ actor DeviceInstaller {
             progress(1)
         }
     }
+
+    /// Every app on the device that a provisioning profile keeps running, with the
+    /// date it stops opening. App Store apps have no profile and are left out.
+    func sideloadedApps(pairing: Data, endpoint: DeviceEndpoint) throws -> [SideloadedApp] {
+        try withConnection(pairing: pairing, endpoint: endpoint) { adapter, handshake, _ -> [SideloadedApp] in
+            let profiles = try installedProfiles(adapter, handshake)
+            var client: OpaquePointer?
+            try check(installation_proxy_connect_rsd(adapter, handshake, &client), stage: "Opening app list")
+            guard let client else { throw DeviceInstallError.setup("The device's app list is unavailable.") }
+            defer { installation_proxy_client_free(client) }
+            var result: UnsafeMutableRawPointer?
+            var count = 0
+            try check(installation_proxy_get_apps(client, "User", nil, 0, &result, &count), stage: "Reading installed apps")
+            guard let result, count > 0 else { return [] }
+            let apps = result.bindMemory(to: plist_t?.self, capacity: count)
+            defer { idevice_plist_array_free(apps, UInt(count)) }
+            return (0..<count).compactMap { index -> SideloadedApp? in
+                guard let app = apps[index], let bundleID = text(app, "CFBundleIdentifier"),
+                      let entitlements = plist_dict_get_item(app, "Entitlements"),
+                      let applicationID = text(entitlements, "application-identifier"),
+                      let expiresAt = SideloadedApp.expiry(applicationID: applicationID, profiles: profiles) else { return nil }
+                return SideloadedApp(bundleID: bundleID,
+                    name: text(app, "CFBundleDisplayName") ?? text(app, "CFBundleName") ?? bundleID,
+                    version: text(app, "CFBundleShortVersionString") ?? "", expiresAt: expiresAt)
+            }
+        }
+    }
+
+    private nonisolated func installedProfiles(_ adapter: OpaquePointer, _ handshake: OpaquePointer) throws -> [SideloadedApp.Profile] {
+        var client: OpaquePointer?
+        try check(misagent_connect_rsd(adapter, handshake, &client), stage: "Opening profile list")
+        guard let client else { throw DeviceInstallError.setup("The device's profile list is unavailable.") }
+        defer { misagent_client_free(client) }
+        var profiles: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?
+        var lengths: UnsafeMutablePointer<Int>?
+        var count = 0
+        try check(misagent_copy_all(client, &profiles, &lengths, &count), stage: "Reading profiles")
+        guard let profiles, let lengths else { return [] }
+        defer { misagent_free_profiles(profiles, lengths, count) }
+        return (0..<count).compactMap { index in
+            profiles[index].flatMap { SideloadedApp.profile(from: Data(bytes: $0, count: lengths[index])) }
+        }
+    }
+
+    private nonisolated func text(_ dictionary: plist_t, _ key: String) -> String? {
+        // libplist owns the item; only the copied string is ours to free.
+        guard let item = plist_dict_get_item(dictionary, key) else { return nil }
+        var value: UnsafeMutablePointer<CChar>?
+        plist_get_string_val(item, &value)
+        guard let value else { return nil }
+        defer { plist_mem_free(value) }
+        return String(cString: value)
+    }
 }

@@ -64,6 +64,11 @@ struct InstalledAppRecord: Codable, Identifiable, Sendable, Equatable {
     let expiresAt: Date
     let installedAt: Date
     let originalFile: String
+    // Absent from records made before 0.6.0.
+    var kind: AppKind? = nil
+    var embedsCertificate: Bool? = nil
+
+    var appKind: AppKind { kind ?? .detect(bundleID: id) }
 }
 
 /// Called only after installation_proxy acknowledges a successful install.
@@ -92,7 +97,8 @@ struct InstalledAppStore: Sendable {
         return directory.appendingPathComponent(record.originalFile)
     }
 
-    func record(originalID: String, downloadURL: URL, originalIPA: URL, signed: SignedPackageInfo) throws -> [InstalledAppRecord] {
+    func record(originalID: String, downloadURL: URL, originalIPA: URL, signed: SignedPackageInfo,
+                kind: AppKind = .ordinary, embedsCertificate: Bool = false) throws -> [InstalledAppRecord] {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         var excluded = directory
@@ -108,14 +114,60 @@ struct InstalledAppStore: Sendable {
             try fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: destination.path)
             records.removeAll { $0.id == originalID }
             records.append(InstalledAppRecord(id: originalID, signedBundleID: signed.bundleID, name: signed.name,
-                version: signed.version, downloadURL: downloadURL, expiresAt: signed.expiresAt, installedAt: Date(), originalFile: filename))
+                version: signed.version, downloadURL: downloadURL, expiresAt: signed.expiresAt, installedAt: Date(), originalFile: filename,
+                kind: kind, embedsCertificate: embedsCertificate))
             records.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            try JSONEncoder().encode(records).write(to: directory.appendingPathComponent("apps.json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try write(records)
         } catch {
             try? fm.removeItem(at: destination)
             throw error
         }
-        if let old { try? fm.removeItem(at: self.originalIPA(for: old)) }
+        if let old { removeFiles(of: old) }
+        return records
+    }
+
+    private func write(_ records: [InstalledAppRecord]) throws {
+        try JSONEncoder().encode(records).write(to: directory.appendingPathComponent("apps.json"),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    private func iconFile(for record: InstalledAppRecord) throws -> URL {
+        try originalIPA(for: record).deletingPathExtension().appendingPathExtension("png")
+    }
+
+    private func removeFiles(of record: InstalledAppRecord) {
+        for file in [try? originalIPA(for: record), try? iconFile(for: record)].compactMap({ $0 }) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    /// The size of the saved IPA, or nil when there is none.
+    func savedSize(of record: InstalledAppRecord) -> Int64? {
+        guard let file = try? originalIPA(for: record),
+              let size = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber else { return nil }
+        return size.int64Value
+    }
+
+    /// The app's icon, kept beside its IPA so that it outlives it.
+    func icon(for record: InstalledAppRecord) -> Data? {
+        guard let file = try? iconFile(for: record), let ipa = try? originalIPA(for: record) else { return nil }
+        if let saved = try? Data(contentsOf: file) { return saved }
+        guard let icon = PackageInfo.icon(in: ipa) else { return nil }
+        try? icon.write(to: file, options: .atomic)
+        return icon
+    }
+
+    /// Frees the space the saved IPA takes. The app stays installed and listed.
+    func deleteIPA(of record: InstalledAppRecord) throws {
+        _ = icon(for: record)
+        try FileManager.default.removeItem(at: originalIPA(for: record))
+    }
+
+    /// Stops tracking an app. It stays on the iPhone until its signature expires.
+    func forget(_ record: InstalledAppRecord) throws -> [InstalledAppRecord] {
+        let records = try load().filter { $0.id != record.id }
+        try write(records)
+        removeFiles(of: record)
         return records
     }
 }

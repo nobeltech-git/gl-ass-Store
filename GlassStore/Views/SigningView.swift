@@ -83,7 +83,7 @@ struct SigningView: View {
             } header: {
                 Text("Sign and export")
             } footer: {
-                Text("You can also sign downloads from an app’s detail page. Signing produces an IPA to export; it does not install it. Your profile must support the app’s bundle ID and target device. Apps containing extensions need separate profiles and are not supported by this signer yet.")
+                Text("You can also sign downloads from an app’s detail page. Signing produces an IPA to export; it does not install it. Your profile must support the app’s bundle ID and target device. Extensions are signed with the app’s own profile. Apple Watch apps are left out.")
             }
         }
         .scrollContentBackground(.hidden)

@@ -52,11 +52,12 @@ struct DeveloperCertificate: Decodable, Sendable {
 struct ListedCertificate: Decodable, Sendable, Identifiable, Equatable {
     let serialNumber: String
     let machineName: String
+    let machineID: String?
     let expirationDate: Date?
 
     var id: String { serialNumber }
 
-    private enum CodingKeys: String, CodingKey { case serialNumber, serialNum, machineName, name, expirationDate }
+    private enum CodingKeys: String, CodingKey { case serialNumber, serialNum, machineName, name, machineId, expirationDate }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -65,12 +66,32 @@ struct ListedCertificate: Decodable, Sendable, Identifiable, Equatable {
         }
         serialNumber = text(.serialNumber) ?? text(.serialNum) ?? ""
         machineName = text(.machineName) ?? text(.name) ?? "Unnamed certificate"
+        machineID = text(.machineId)
         expirationDate = try? values.decode(Date.self, forKey: .expirationDate)
     }
 }
 
 struct DeveloperAppID: Decodable, Sendable {
     let appIdId: String
+    let identifier: String
+    let allowsAppGroups: Bool
+
+    /// The portal's name for the App Groups capability.
+    static let appGroupsFeature = "APG3427HIY"
+    private enum CodingKeys: String, CodingKey { case appIdId, identifier, features }
+    private enum Features: String, CodingKey { case appGroups = "APG3427HIY" }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        appIdId = try values.decode(String.self, forKey: .appIdId)
+        identifier = try values.decode(String.self, forKey: .identifier)
+        let features = try? values.nestedContainer(keyedBy: Features.self, forKey: .features)
+        allowsAppGroups = (try? features?.decode(Bool.self, forKey: .appGroups)) == true
+    }
+}
+
+struct DeveloperAppGroup: Decodable, Sendable {
+    let applicationGroup: String
     let identifier: String
 }
 
@@ -89,6 +110,8 @@ struct DeveloperServiceResponse: Decodable, Sendable {
     let provisioningProfile: Profile?
     let data: [DeveloperCertificate]?
     let certificates: [ListedCertificate]?
+    let applicationGroupList: [DeveloperAppGroup]?
+    let applicationGroup: DeveloperAppGroup?
     let errors: [ServiceError]?
 
     struct Profile: Decodable, Sendable { let encodedProfile: Data }
@@ -96,6 +119,7 @@ struct DeveloperServiceResponse: Decodable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case resultCode, userString, resultString, certRequest, devices, appIds, appId, provisioningProfile, data, certificates, errors
+        case applicationGroupList, applicationGroup
     }
 
     init(from decoder: Decoder) throws {
@@ -116,6 +140,8 @@ struct DeveloperServiceResponse: Decodable, Sendable {
         provisioningProfile = try values.decodeIfPresent(Profile.self, forKey: .provisioningProfile)
         data = try values.decodeIfPresent([DeveloperCertificate].self, forKey: .data)
         certificates = try values.decodeIfPresent([ListedCertificate].self, forKey: .certificates)
+        applicationGroupList = try values.decodeIfPresent([DeveloperAppGroup].self, forKey: .applicationGroupList)
+        applicationGroup = try values.decodeIfPresent(DeveloperAppGroup.self, forKey: .applicationGroup)
         errors = try values.decodeIfPresent([ServiceError].self, forKey: .errors)
     }
 
@@ -141,9 +167,10 @@ struct AppleDeveloperClient: Sendable {
         return (data, http)
     }
 
-    func request(_ action: String, teamID: String, fields: [String: String] = [:]) async throws -> DeveloperServiceResponse {
+    func request(_ action: String, teamID: String, fields: [String: any Sendable] = [:]) async throws -> DeveloperServiceResponse {
         let allowed = ["listDevices", "addDevice", "submitDevelopmentCSR", "listAppIds", "addAppId", "downloadTeamProvisioningProfile",
-                       "listAllDevelopmentCerts", "revokeDevelopmentCert"]
+                       "listAllDevelopmentCerts", "revokeDevelopmentCert",
+                       "listApplicationGroups", "addApplicationGroup", "updateAppId", "assignApplicationGroupToAppId"]
         guard allowed.contains(action) else { throw AppleDeveloperError.invalidResponse }
         let address = "https://developerservices2.apple.com/services/\(AppleAuthConfig.developerProtocolVersion)/ios/\(action).action?clientId=\(AppleAuthConfig.developerClientID)"
         var body = fields

@@ -19,6 +19,25 @@ struct Integrations: Sendable, Equatable {
     var altStore = false
 }
 
+/// An IPA the user picked, copied and read, waiting to be installed.
+struct PendingInstall: Identifiable, Sendable {
+    static let prefix = "GlassStore-import-"
+
+    let id = UUID()
+    let file: URL
+    let source: URL
+    let package: PackageInfo
+
+    /// Copies left behind when the app was closed before they were installed.
+    static func removeAbandoned() {
+        let fm = FileManager.default
+        for item in (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+            where item.lastPathComponent.hasPrefix(prefix) || item.lastPathComponent == SavedIPA.shareFolder {
+            try? fm.removeItem(at: item)
+        }
+    }
+}
+
 @MainActor
 final class StoreModel: ObservableObject {
     // Sources
@@ -46,6 +65,9 @@ final class StoreModel: ObservableObject {
     @Published private(set) var installationMessage = "Ready"
     @Published private(set) var installationProgress: Double = 0
     @Published var deviceConnectionStatus = "Not checked"
+    /// As last read from the device; other tools can change it at any time.
+    @Published private(set) var sideloadedApps: [SideloadedApp] = []
+    @Published private(set) var sideloadedCheckedAt: Date?
     private let managedStore = InstalledAppStore()
 
     private var pending: PendingAppleSession?
@@ -136,6 +158,8 @@ final class StoreModel: ObservableObject {
     /// Called once when the home screen appears.
     func start() async {
         await IPASigner.shared.removeAbandonedWork()
+        PendingInstall.removeAbandoned()
+        restoreSideloaded()
         do { managedApps = try managedStore.load() }
         catch { lastError = "Could not read the app refresh index: \(error.localizedDescription)" }
         restoreAuth()
@@ -304,34 +328,62 @@ final class StoreModel: ObservableObject {
         try await signAndInstall(original: original, originalID: originalID, downloadURL: downloadURL)
     }
 
-    func installLocalIPA(_ url: URL) async throws {
-        try beginInstall()
-        defer { installInProgress = false }
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let identity = try SignedPackageInfo.originalIdentity(from: url)
-        try await signAndInstall(original: url, originalID: identity.bundleID, downloadURL: url)
+    /// Copies a picked IPA, whose access ends with the file picker, and reads what it is.
+    func prepareInstall(_ url: URL) async throws -> PendingInstall {
+        try await Task.detached(priority: .userInitiated) {
+            let fm = FileManager.default
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let directory = fm.temporaryDirectory.appendingPathComponent("\(PendingInstall.prefix)\(UUID().uuidString)")
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            do {
+                let file = directory.appendingPathComponent("app.ipa")
+                try fm.copyItem(at: url, to: file)
+                return PendingInstall(file: file, source: url, package: try PackageInfo.inspect(file))
+            } catch {
+                try? fm.removeItem(at: directory)
+                throw error
+            }
+        }.value
     }
 
-    private func signAndInstall(original: URL, originalID: String, downloadURL: URL) async throws {
+    func discard(_ pending: PendingInstall) {
+        try? FileManager.default.removeItem(at: pending.file.deletingLastPathComponent())
+    }
+
+    func install(_ pending: PendingInstall, embedCertificate: Bool) async throws {
+        try beginInstall()
+        defer { installInProgress = false; discard(pending) }
+        try await signAndInstall(original: pending.file, originalID: pending.package.bundleID,
+                                 downloadURL: pending.source, embedCertificate: embedCertificate)
+    }
+
+    private func signAndInstall(original: URL, originalID: String, downloadURL: URL, embedCertificate: Bool = false) async throws {
         let pairing = try remotePairingData()
         installationMessage = "Connecting to device…"
         let udid = try await DeviceInstaller.shared.probe(pairing: pairing, endpoint: deviceEndpoint)
         defaults.set(udid, forKey: "signingDeviceUDID")
         installationMessage = "Signing with Apple ID…"
         let context = try await appleSigningContext()
-        let signed = try await IPASigner.shared.sign(localURL: original, identity: .appleID(context))
+        let package = try PackageInfo.inspect(original)
+        let options = SigningOptions(embedCertificate: embedCertificate,
+                                     installedBundleID: managedApps.first { $0.id == originalID }?.signedBundleID)
+        let signed = try await IPASigner.shared.sign(localURL: original, identity: .appleID(context), options: options)
+        // This copy can hold the signing certificate, so it does not stay in the cache.
+        defer { try? FileManager.default.removeItem(at: signed) }
         let metadata = try SignedPackageInfo.read(from: signed)
         try Task.checkCancellation()
-        installationMessage = "Sending and installing…"
+        installationMessage = "Sending and installing \(metadata.name)…"
         try await DeviceInstaller.shared.install(ipa: signed, pairing: remotePairingData(), endpoint: deviceEndpoint, expectedUDID: udid) { [weak self] value in
             Task { @MainActor in self?.installationProgress = value }
         }
         do {
-            managedApps = try managedStore.record(originalID: originalID, downloadURL: downloadURL, originalIPA: original, signed: metadata)
+            managedApps = try managedStore.record(originalID: originalID, downloadURL: downloadURL, originalIPA: original, signed: metadata,
+                                                  kind: package.kind, embedsCertificate: embedCertificate && package.canEmbedCertificate)
         } catch {
             throw SigningError.message("The app installed, but its refresh cache could not be saved: \(error.localizedDescription)")
         }
+        forgetSideloaded(metadata.bundleID)
         installationMessage = "Installed \(metadata.name)"
         installationProgress = 1
         await reloadInstalled()
@@ -340,15 +392,89 @@ final class StoreModel: ObservableObject {
     func refreshManagedApp(_ record: InstalledAppRecord) async throws {
         try beginInstall()
         defer { installInProgress = false }
+        let embed = record.embedsCertificate ?? false
         let cached = try managedStore.originalIPA(for: record)
         if FileManager.default.fileExists(atPath: cached.path) {
-            try await signAndInstall(original: cached, originalID: record.id, downloadURL: record.downloadURL)
+            try await signAndInstall(original: cached, originalID: record.id, downloadURL: record.downloadURL, embedCertificate: embed)
         } else {
+            guard canDownloadAgain(record) else {
+                throw SigningError.message("The saved IPA of \(record.name) was deleted. Tap + and pick its IPA again to refresh it.")
+            }
             installationMessage = "Downloading \(record.name)…"
             let downloaded = try await downloadIPA(record.downloadURL)
             defer { try? FileManager.default.removeItem(at: downloaded) }
-            try await signAndInstall(original: downloaded, originalID: record.id, downloadURL: record.downloadURL)
+            try await signAndInstall(original: downloaded, originalID: record.id, downloadURL: record.downloadURL, embedCertificate: embed)
         }
+    }
+
+    // MARK: - Saved IPAs
+
+    func canDownloadAgain(_ record: InstalledAppRecord) -> Bool { record.downloadURL.scheme?.lowercased() == "https" }
+    func savedSize(of record: InstalledAppRecord) -> Int64? { managedStore.savedSize(of: record) }
+
+    func savedIPA(of record: InstalledAppRecord) -> SavedIPA? {
+        guard savedSize(of: record) != nil, let file = try? managedStore.originalIPA(for: record) else { return nil }
+        return SavedIPA(file: file, name: "\(record.name) \(record.version)")
+    }
+
+    func icon(for record: InstalledAppRecord) async -> Data? {
+        let files = managedStore
+        return await Task.detached(priority: .utility) { files.icon(for: record) }.value
+    }
+
+    func deleteIPA(of record: InstalledAppRecord) throws {
+        guard !installInProgress else { throw SigningError.message("Wait until the current install or refresh has finished.") }
+        objectWillChange.send()
+        try managedStore.deleteIPA(of: record)
+    }
+
+    func forget(_ record: InstalledAppRecord) throws {
+        guard !installInProgress else { throw SigningError.message("Wait until the current install or refresh has finished.") }
+        managedApps = try managedStore.forget(record)
+    }
+
+    // MARK: - Container certificate
+
+    /// Opens the container with the current signing certificate for it to store.
+    func giveCertificate(to name: String) async throws {
+        let session = try storedSession()
+        let letters = Array("abcdefghjkmnpqrstuvwxyz23456789")
+        let password = String((0..<16).map { _ in letters.randomElement()! })
+        let p12 = try await AppleSigningService.shared.exportIdentity(dsid: session.dsid, teamID: signingTeamID, password: password)
+        guard await InstallRouter.giveCertificate(p12, password: password) else {
+            throw SigningError.message("\(name) did not open. Trust your Apple ID in Settings → General → VPN & Device Management, open \(name) once, then hold its card here and tap Give certificate.")
+        }
+    }
+
+    // MARK: - Other apps on this iPhone
+
+    /// Apps other tools installed, such as SideStore, with their own expiry dates.
+    var otherSideloadedApps: [SideloadedApp] {
+        let own = Set(managedApps.map(\.signedBundleID) + [Bundle.main.bundleIdentifier ?? ""])
+        return sideloadedApps.filter { !own.contains($0.bundleID) }
+    }
+
+    func checkSideloadedApps() async throws {
+        let apps = try await DeviceInstaller.shared.sideloadedApps(pairing: remotePairingData(), endpoint: deviceEndpoint)
+        sideloadedApps = apps.sorted { $0.expiresAt < $1.expiresAt }
+        sideloadedCheckedAt = Date()
+        saveSideloaded()
+    }
+
+    private func forgetSideloaded(_ bundleID: String) {
+        sideloadedApps.removeAll { $0.bundleID == bundleID }
+        saveSideloaded()
+    }
+
+    private func saveSideloaded() {
+        defaults.set(try? JSONEncoder().encode(sideloadedApps), forKey: "sideloadedApps")
+        defaults.set(sideloadedCheckedAt, forKey: "sideloadedCheckedAt")
+    }
+
+    private func restoreSideloaded() {
+        sideloadedApps = defaults.data(forKey: "sideloadedApps")
+            .flatMap { try? JSONDecoder().decode([SideloadedApp].self, from: $0) } ?? []
+        sideloadedCheckedAt = defaults.object(forKey: "sideloadedCheckedAt") as? Date
     }
 
     func refreshManagedApps(onlyExpiring: Bool = false, reportErrors: Bool = true) async {

@@ -23,6 +23,16 @@ public enum ProvisioningIdentity {
         GSCreatePKCS12(privateKey, certificate, password)
     }
 
+    /// The same key and certificate under another password.
+    public static func repack(p12: Data, password: String, newPassword: String) -> Data? {
+        GSRepackPKCS12(p12, password, newPassword)
+    }
+
+    /// The certificate's serial number in uppercase hex.
+    public static func serialNumber(certificate: Data) -> String? {
+        GSCertificateSerial(certificate)
+    }
+
     public static func isCurrent(certificate: Data) -> Bool {
         GSCertificateIsCurrent(certificate)
     }

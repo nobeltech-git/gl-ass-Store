@@ -21,6 +21,27 @@ struct AppleSigningContext: Sendable {
     var preserveBundleIdentifier = false
 }
 
+/// What an app needs from its App ID beyond a name.
+struct AppSigningNeeds: Sendable {
+    var kind = AppKind.ordinary
+    var containsSideStore = false
+    /// The app groups the app came signed with.
+    var signedGroups: [String] = []
+    /// The identifier it is installed under, kept so that a refresh keeps its data.
+    var installedBundleID: String?
+
+    /// Stores and containers do not work without their group; other apps mostly do.
+    var requiresGroups: Bool { kind != .ordinary || containsSideStore }
+
+    /// The groups to ask for. Each app looks its group up under these names.
+    func groups(originalBundleID: String, teamID: String) -> [String] {
+        func own(_ group: String) -> String { group.hasSuffix("." + teamID) ? group : group + "." + teamID }
+        if containsSideStore { return [own("group.com.SideStore.SideStore")] }
+        if kind != .ordinary { return [own("group." + originalBundleID)] }
+        return signedGroups.reduce(into: []) { if !$0.contains(own($1)) { $0.append(own($1)) } }
+    }
+}
+
 struct AppleSigningIdentity: Codable, Sendable {
     let certificate: Data
     let p12: Data
@@ -67,6 +88,51 @@ actor AppleSigningService {
         return identifier
     }
 
+    /// SideStore, AltStore and the containers go by `<original>.<team>`, the name
+    /// every sideloading tool gives them, so a copy another tool installed with the
+    /// same Apple ID is updated in place and keeps its data.
+    static func signingBundleID(original: String, teamID: String, needs: AppSigningNeeds, preserve: Bool) throws -> String {
+        if !preserve, let installed = needs.installedBundleID, installed.lowercased().hasSuffix("." + teamID.lowercased()) {
+            return try signingBundleID(original: installed, teamID: teamID, preserve: true)
+        }
+        if !preserve, needs.kind != .ordinary {
+            let name = original.hasSuffix("." + teamID) ? original : original + "." + teamID
+            return try signingBundleID(original: name, teamID: teamID, preserve: true)
+        }
+        return try signingBundleID(original: original, teamID: teamID, preserve: preserve)
+    }
+
+    /// The signing certificate as SideStore and AltStore read it from inside
+    /// themselves: opened with the machine ID Apple lists for it.
+    func storeCertificate(context: AppleSigningContext) async throws -> (p12: Data, serialNumber: String) {
+        try begin(context)
+        defer { busy = false }
+        let identity = try await identity(context: context)
+        func plain(_ serial: String) -> String { String(serial.uppercased().drop { $0 == "0" }) }
+        guard let serial = ProvisioningIdentity.serialNumber(certificate: identity.certificate),
+              let listed = try await certificates(context: context).first(where: { plain($0.serialNumber) == plain(serial) }),
+              let machineID = listed.machineID,
+              let p12 = ProvisioningIdentity.repack(p12: identity.p12, password: identity.password, newPassword: machineID) else {
+            throw AppleDeveloperError.message("Apple did not list the details this app needs to use the certificate. Try again, or install it with the certificate option off.")
+        }
+        return (p12, listed.serialNumber)
+    }
+
+    /// The signing certificate for a container app, under a password of its own.
+    func exportIdentity(dsid: String, teamID: String, password: String) throws -> Data {
+        guard let data = try storage.load(Self.identityAccount(dsid: dsid, teamID: teamID)) else {
+            throw AppleDeveloperError.message("Finish Apple ID setup first: there is no certificate yet.")
+        }
+        let identity = try JSONDecoder().decode(AppleSigningIdentity.self, from: data)
+        guard ProvisioningIdentity.isCurrent(certificate: identity.certificate) else {
+            throw AppleDeveloperError.message("Your signing certificate has expired. Refresh the app, then give it the new certificate.")
+        }
+        guard let p12 = ProvisioningIdentity.repack(p12: identity.p12, password: identity.password, newPassword: password) else {
+            throw AppleDeveloperError.message("The saved signing certificate could not be read.")
+        }
+        return p12
+    }
+
     func prepare(context: AppleSigningContext) async throws {
         try begin(context)
         defer { busy = false }
@@ -88,10 +154,12 @@ actor AppleSigningService {
         _ = try await context.client.request("revokeDevelopmentCert", teamID: context.teamID, fields: ["serialNumber": serialNumber])
     }
 
-    func credentials(originalBundleID: String, appName: String, context: AppleSigningContext) async throws -> SigningCredentials {
+    func credentials(originalBundleID: String, appName: String, context: AppleSigningContext,
+                     needs: AppSigningNeeds = AppSigningNeeds()) async throws -> SigningCredentials {
         try begin(context)
         defer { busy = false }
-        let bundleID = try Self.signingBundleID(original: originalBundleID, teamID: context.teamID, preserve: context.preserveBundleIdentifier)
+        let bundleID = try Self.signingBundleID(original: originalBundleID, teamID: context.teamID,
+            needs: needs, preserve: context.preserveBundleIdentifier)
         let identity = try await identity(context: context)
         try await registerDevice(context: context)
         let listed = try await context.client.request("listAppIds", teamID: context.teamID)
@@ -108,6 +176,15 @@ actor AppleSigningService {
             guard let created = result.appId, created.identifier == bundleID else { throw AppleDeveloperError.invalidResponse }
             appID = created
         }
+        let groups = needs.groups(originalBundleID: originalBundleID, teamID: context.teamID)
+        if !groups.isEmpty {
+            do { try await assign(groups: groups, to: appID, context: context) }
+            catch let error as AppleDeveloperError where !needs.requiresGroups {
+                // Apps other than stores and containers were always signed without
+                // their groups; Apple refusing one is no reason not to install.
+                _ = error
+            }
+        }
         let result = try await context.client.request("downloadTeamProvisioningProfile", teamID: context.teamID,
             fields: ["appIdId": appID.appIdId])
         guard let profile = result.provisioningProfile?.encodedProfile else { throw AppleDeveloperError.invalidResponse }
@@ -120,7 +197,35 @@ actor AppleSigningService {
               devices.contains(where: { $0.caseInsensitiveCompare(context.deviceUDID) == .orderedSame }) else {
             throw AppleDeveloperError.message("Apple's profile does not include the selected team and device.")
         }
+        if needs.requiresGroups {
+            let given = (metadata["Entitlements"] as? [String: Any])?[SignedEntitlements.appGroups] as? [String] ?? []
+            guard groups.allSatisfy(given.contains) else {
+                throw AppleDeveloperError.message("Apple's profile does not include the app group \(appName) needs. Try again in a minute.")
+            }
+        }
         return credentials
+    }
+
+    private func assign(groups: [String], to appID: DeveloperAppID, context: AppleSigningContext) async throws {
+        let listed = try await context.client.request("listApplicationGroups", teamID: context.teamID).applicationGroupList ?? []
+        var ids: [String] = []
+        for group in groups {
+            if let existing = listed.first(where: { $0.identifier == group }) {
+                ids.append(existing.applicationGroup)
+            } else {
+                let name = String(("GlassStore " + group).map { $0.isLetter || $0.isNumber ? $0 : " " })
+                let created = try await context.client.request("addApplicationGroup", teamID: context.teamID,
+                    fields: ["identifier": group, "name": name])
+                guard let made = created.applicationGroup else { throw AppleDeveloperError.invalidResponse }
+                ids.append(made.applicationGroup)
+            }
+        }
+        if !appID.allowsAppGroups {
+            _ = try await context.client.request("updateAppId", teamID: context.teamID,
+                fields: ["appIdId": appID.appIdId, DeveloperAppID.appGroupsFeature: true])
+        }
+        _ = try await context.client.request("assignApplicationGroupToAppId", teamID: context.teamID,
+            fields: ["appIdId": appID.appIdId, "applicationGroups": ids])
     }
 
     private func begin(_ context: AppleSigningContext) throws {
