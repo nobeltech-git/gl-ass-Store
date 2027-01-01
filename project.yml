@@ -114,7 +114,25 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 
+  GlassStoreUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: GlassStore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
+  LaunchTest:
+    build:
+      targets:
+        GlassStore: all
+    test:
+      config: Release
+      targets:
+        - GlassStoreUITests
   GlassStore:
     build:
       targets:

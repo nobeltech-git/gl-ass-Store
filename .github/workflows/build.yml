@@ -84,9 +84,74 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Opens the app on the oldest and the newest simulator the machine has.
+  launch:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          python3 scripts/prepare-device-libraries.py
+          python3 scripts/prepare-simulator-library.py
+          mkdir -p Tests/Fixtures
+          xcodegen generate --spec project.yml
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E "iOS|iPhone"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project GlassStore.xcodeproj -scheme LaunchTest -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 2>&1 \
+            | grep -E "error:|warning: .*GlassStore|BUILD|TEST BUILD"
+
+      - name: Open it
+        run: |
+          set -uo pipefail
+          python3 - > sims.txt <<'PY'
+          import json, subprocess
+          found = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))['devices']
+          phones = {}
+          for runtime, devices in found.items():
+              if '.iOS-' in runtime:
+                  version = tuple(map(int, runtime.split('.iOS-')[1].split('-')))
+                  for device in devices:
+                      if device['name'].startswith('iPhone'):
+                          phones.setdefault(version, device['udid'])
+          for version in {min(phones), max(phones)}:
+              print('.'.join(map(str, version)), phones[version])
+          PY
+          cat sims.txt
+          FAILED=0
+          while read -r VERSION ID; do
+            echo "::group::iOS $VERSION"
+            xcodebuild test-without-building -project GlassStore.xcodeproj -scheme LaunchTest -derivedDataPath build \
+              -destination "id=$ID" -resultBundlePath "result-$VERSION.xcresult" < /dev/null 2>&1 \
+              | grep -E "Test Case|error:|crash|Executed|\*\*" ; [ "${PIPESTATUS[0]}" = 0 ] || FAILED=1
+            xcrun xcresulttool export attachments --path "result-$VERSION.xcresult" --output-path "pictures/$VERSION" || true
+            echo "::endgroup::"
+          done < sims.txt
+          mkdir -p pictures/crashes
+          cp ~/Library/Logs/DiagnosticReports/GlassStore* pictures/crashes/ 2>/dev/null || true
+          ls pictures/crashes
+          exit $FAILED
+
+      - name: Upload pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Launch-test
+          path: pictures
+          retention-days: 7
+
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release
-    needs: build
+    needs: [build, launch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
