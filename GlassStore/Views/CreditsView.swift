@@ -5,11 +5,9 @@ struct CreditsView: View {
         List {
             Section {
                 VStack(spacing: 8) {
-                    Image(systemName: "sparkles.rectangle.stack.fill")
-                        .font(.largeTitle)
-                        .foregroundStyle(.tint)
+                    Image("Logo").resizable().frame(width: 84, height: 84).clipShape(Circle())
                     Text("GlassStore").font(.title2.bold())
-                    Text("Made by people who love building.")
+                    Text("Made by Nobel Tech")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -19,16 +17,10 @@ struct CreditsView: View {
             }
 
             Section("Credits") {
-                contributor("Kyrri", username: "KyrKatMeow", avatar: "KyrriAvatar")
                 contributor("Nobel Tech", username: "nobeltech-git", avatar: "NobelTechAvatar")
             }
 
-            Section("Open source") {
-                Link("GlassStore on GitHub", destination: URL(string: "https://github.com/nobeltech-git/gl-ass-Store")!)
-                Link("Zsign — local code signing", destination: URL(string: "https://github.com/khcrysalis/Zsign-Package")!)
-                Link("ZIPFoundation — IPA archives", destination: URL(string: "https://github.com/weichsel/ZIPFoundation")!)
-                Link("OpenSSL — signing cryptography", destination: URL(string: "https://github.com/krzyzanowskim/OpenSSL")!)
-                Link("idevice — on-device installation", destination: URL(string: "https://github.com/jkcoxson/idevice")!)
+            Section {
                 NavigationLink("Open-source licenses") {
                     ScrollView {
                         Text(licenses)
@@ -40,8 +32,7 @@ struct CreditsView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background { GlassBackdrop().ignoresSafeArea() }
+        .glassStoreBackground()
         .navigationTitle("Credits")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -67,10 +58,7 @@ struct CreditsView: View {
     }
 
     private var licenses: String {
-        ["Zsign", "ZIPFoundation", "OpenSSL", "idevice"].map { name in
-            let text = Bundle.main.url(forResource: "\(name)-LICENSE", withExtension: "txt")
-                .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "License unavailable."
-            return "\(name)\n\n\(text)"
-        }.joined(separator: "\n\n────────────\n\n")
+        Bundle.main.url(forResource: "THIRD_PARTY_LICENSES", withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "Licenses unavailable."
     }
 }

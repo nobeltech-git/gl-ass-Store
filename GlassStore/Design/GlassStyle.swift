@@ -3,115 +3,59 @@ import SwiftUI
 
 enum GlassMetrics {
     static let cardRadius: CGFloat = 26
-    static let sheetRadius: CGFloat = 34
-    static let iconRadius: CGFloat = 22
-    static let fieldRadius: CGFloat = 16
+}
+
+/// Whether Liquid Glass is on. iOS 26 gives apps no switch for its own glass, so with
+/// this off GlassStore draws its bar, cards and buttons itself, without it.
+enum GlassSetting { static let key = "glassOn" }
+
+private struct GlassSurface: ViewModifier {
+    @AppStorage(GlassSetting.key) private var glassOn = true
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(iOS 26.0, *), glassOn {
+            content.glassEffect(.regular, in: shape)
+        } else if glassOn {
+            content.background { shape.fill(.ultraThinMaterial).overlay { shape.strokeBorder(.white.opacity(0.12)) } }
+        } else {
+            content.background { shape.fill(Color(.secondarySystemBackground)).overlay { shape.strokeBorder(Color(.separator).opacity(0.5)) } }
+        }
+    }
+}
+
+private struct ActionButton: ViewModifier {
+    @AppStorage(GlassSetting.key) private var glassOn = true
+    let prominent: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), glassOn {
+            if prominent { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.glass) }
+        } else if prominent {
+            content.buttonStyle(.borderedProminent)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+    }
 }
 
 extension View {
-    @ViewBuilder
-    func glassSurface(
-        cornerRadius: CGFloat = GlassMetrics.cardRadius,
-        tint: Color? = nil,
-        interactive: Bool = false
-    ) -> some View {
-        let shape = RoundedRectangle(
-            cornerRadius: cornerRadius,
-            style: .continuous
-        )
+    func glassSurface(cornerRadius: CGFloat = GlassMetrics.cardRadius) -> some View { modifier(GlassSurface(cornerRadius: cornerRadius)) }
+    func prominentActionButton() -> some View { modifier(ActionButton(prominent: true)) }
+    func glassActionButton() -> some View { modifier(ActionButton(prominent: false)) }
 
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), UserDefaults.standard.object(forKey: "glassOn") as? Bool ?? true {
-            self.glassEffect(
-                glassStyle(tint: tint, interactive: interactive),
-                in: shape
-            )
-        } else {
-            frostedFallback(shape: shape)
-        }
-        #else
-        frostedFallback(shape: shape)
-        #endif
+    /// The background every screen has in place of the system's.
+    func glassStoreBackground() -> some View {
+        scrollContentBackground(.hidden).background { GlassBackdrop() }
     }
+}
 
-    private func frostedFallback(
-        shape: RoundedRectangle
-    ) -> some View {
-        self.background {
-            shape
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    shape.strokeBorder(
-                        .white.opacity(0.12),
-                        lineWidth: 1
-                    )
-                }
-        }
-    }
-
-    #if compiler(>=6.2)
-    @available(iOS 26.0, *)
-    private func glassStyle(
-        tint: Color?,
-        interactive: Bool
-    ) -> Glass {
-        var glass: Glass = .regular
-        if let tint { glass = glass.tint(tint) }
-        if interactive { glass = glass.interactive() }
-        return glass
-    }
-    #endif
-
-    @ViewBuilder
-    func softTopEdge() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), UserDefaults.standard.object(forKey: "glassOn") as? Bool ?? true {
-            self.scrollEdgeEffectStyle(.soft, for: .top)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
-
-    @ViewBuilder
-    func collapsibleTabBar() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), UserDefaults.standard.object(forKey: "glassOn") as? Bool ?? true {
-            self.tabBarMinimizeBehavior(.onScrollDown)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
-
-    @ViewBuilder
-    func prominentActionButton() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), UserDefaults.standard.object(forKey: "glassOn") as? Bool ?? true {
-            self.buttonStyle(.glassProminent)
-        } else {
-            self.buttonStyle(.borderedProminent)
-        }
-        #else
-        self.buttonStyle(.borderedProminent)
-        #endif
-    }
-
-    @ViewBuilder
-    func glassActionButton() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), UserDefaults.standard.object(forKey: "glassOn") as? Bool ?? true {
-            self.buttonStyle(.glass)
-        } else {
-            self.buttonStyle(.bordered)
-        }
-        #else
-        self.buttonStyle(.bordered)
-        #endif
+extension ToolbarContent {
+    /// Takes the glass from behind a navigation bar button when it is turned off.
+    @ToolbarContentBuilder
+    func glass(_ on: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, *) { sharedBackgroundVisibility(on ? .automatic : .hidden) } else { self }
     }
 }
 

@@ -86,8 +86,7 @@ struct SigningView: View {
                 Text("You can also sign downloads from an app’s detail page. Signing produces an IPA to export; it does not install it. Your profile must support the app’s bundle ID and target device. Extensions are signed with the app’s own profile. Apple Watch apps are left out.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background { GlassBackdrop().ignoresSafeArea() }
+        .glassStoreBackground()
         .navigationTitle("Local signing")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { savedName = SigningCredentialStore.load()?.name }

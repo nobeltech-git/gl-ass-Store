@@ -59,7 +59,10 @@ final class PackageTests: XCTestCase {
                        "com.kdt.livecontainer.gs.testteam01")
         // An identifier from another team cannot be registered again.
         XCTAssertEqual(try id("com.example", AppSigningNeeds(installedBundleID: "com.example.gs.otherteam1")), "com.example.gs.testteam01")
-        XCTAssertEqual(try id("com.illia.glassstore.x", AppSigningNeeds(installedBundleID: "a.TESTTEAM01"), preserve: true), "com.illia.glassstore.x")
+        // GlassStore updates itself under the exact name it runs under, which keeps its data.
+        XCTAssertEqual(try id("com.illia.glassstore.x", AppSigningNeeds(), preserve: true), "com.illia.glassstore.x")
+        XCTAssertEqual(try id("com.illia.glassstore", AppSigningNeeds(installedBundleID: "com.illia.glassstore.TESTTEAM01"), preserve: true),
+                       "com.illia.glassstore.TESTTEAM01")
     }
 
     func testAppGroupsAreNamedAsEachAppLooksThemUp() {
@@ -105,15 +108,6 @@ final class PackageTests: XCTestCase {
         XCTAssertEqual(status(-48).level, .expired)
         XCTAssertEqual(status(84).fraction, 0.5, accuracy: 0.001)
         XCTAssertEqual(status(-48).fraction, 0)
-    }
-
-    func testSideloadedExpiryUsesTheLongestMatchingProfile() {
-        let day = Date(timeIntervalSince1970: 0)
-        func profile(_ id: String, _ days: Double) -> SideloadedApp.Profile { .init(applicationID: id, expiresAt: day.addingTimeInterval(days * 86400)) }
-        let profiles = [profile("T.com.a", 1), profile("T.com.a", 5), profile("T.*", 300), profile("U.com.a", 9)]
-        XCTAssertEqual(SideloadedApp.expiry(applicationID: "T.com.a", profiles: profiles), day.addingTimeInterval(5 * 86400))
-        XCTAssertEqual(SideloadedApp.expiry(applicationID: "T.com.b", profiles: profiles), day.addingTimeInterval(300 * 86400))
-        XCTAssertNil(SideloadedApp.expiry(applicationID: "V.com.a", profiles: profiles))
     }
 
     func testDeletingASavedIPAKeepsTheAppListedAndForgettingRemovesIt() throws {

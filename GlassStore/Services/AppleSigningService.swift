@@ -92,6 +92,10 @@ actor AppleSigningService {
     /// every sideloading tool gives them, so a copy another tool installed with the
     /// same Apple ID is updated in place and keeps its data.
     static func signingBundleID(original: String, teamID: String, needs: AppSigningNeeds, preserve: Bool) throws -> String {
+        // An update of GlassStore has to keep the exact name it runs under.
+        if preserve, let installed = needs.installedBundleID {
+            return try signingBundleID(original: installed, teamID: teamID, preserve: true)
+        }
         if !preserve, let installed = needs.installedBundleID, installed.lowercased().hasSuffix("." + teamID.lowercased()) {
             return try signingBundleID(original: installed, teamID: teamID, preserve: true)
         }

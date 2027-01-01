@@ -173,8 +173,7 @@ struct AppDetailView: View {
                     Text("GlassStore stops refreshing this app and deletes its saved IPA. The app stays on your iPhone until it expires.")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background { GlassBackdrop() }
+            .glassStoreBackground()
             .navigationTitle(app.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

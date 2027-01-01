@@ -37,37 +37,3 @@ struct RefreshStatus: Equatable, Sendable {
         return minutes > 0 ? "\(minutes) min" : "less than a minute"
     }
 }
-
-/// An app on this iPhone that is signed with a profile, whichever tool installed it.
-struct SideloadedApp: Codable, Identifiable, Sendable, Equatable {
-    let bundleID: String
-    let name: String
-    let version: String
-    let expiresAt: Date
-
-    var id: String { bundleID }
-
-    struct Profile: Sendable {
-        let applicationID: String
-        let expiresAt: Date
-    }
-
-    /// iOS opens an app as long as any profile on the device covers it.
-    static func expiry(applicationID: String, profiles: [Profile]) -> Date? {
-        let exact = profiles.filter { $0.applicationID == applicationID }
-        let matches = exact.isEmpty
-            ? profiles.filter { $0.applicationID.hasSuffix("*") && applicationID.hasPrefix($0.applicationID.dropLast()) }
-            : exact
-        return matches.map(\.expiresAt).max()
-    }
-
-    static func profile(from data: Data) -> Profile? {
-        guard let start = data.range(of: Data("<?xml".utf8)),
-              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
-              let plist = (try? PropertyListSerialization.propertyList(
-                from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil)) as? [String: Any],
-              let applicationID = (plist["Entitlements"] as? [String: Any])?["application-identifier"] as? String,
-              let expiresAt = plist["ExpirationDate"] as? Date else { return nil }
-        return Profile(applicationID: applicationID, expiresAt: expiresAt)
-    }
-}

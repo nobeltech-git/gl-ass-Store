@@ -43,7 +43,10 @@ enum PairingStore {
 
     /// Imports a pairing record pasted as XML text.
     static func save(plistText: String) throws -> PairingRecord {
-        guard let data = plistText.data(using: .utf8) else { throw PairingError.notAPlist }
+        try save(Data(plistText.utf8))
+    }
+
+    static func save(_ data: Data) throws -> PairingRecord {
         let record = try parse(data)
         try Keychain.save(data, account: account)
         return record
@@ -55,15 +58,18 @@ enum PairingStore {
         defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
 
         guard (try fileURL.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0 <= 1024 * 1024 else { throw PairingError.notAPlist }
-        let data = try Data(contentsOf: fileURL)
-        let record = try parse(data)
-        try Keychain.save(data, account: account)
-        return record
+        return try save(Data(contentsOf: fileURL))
     }
 
     static func load() -> PairingRecord? {
         guard let data = Keychain.load(account: account) else { return nil }
         return try? parse(data)
+    }
+
+    /// The device a lockdown pairing file is for, or nil for any other data.
+    static func lockdownUDID(in data: Data) -> String? {
+        guard let record = try? parse(data), record.format == .lockdown else { return nil }
+        return record.deviceUDID ?? ""
     }
 
     static func clear() {
@@ -142,6 +148,6 @@ enum PairingStore {
               [deviceCertificate, hostCertificate, hostPrivateKey, rootCertificate].allSatisfy({ !$0.isEmpty }) else {
             throw PairingError.notAPlist
         }
-        return PairingRecord(hostID: hostID, format: .lockdown, deviceUDID: plist["UniqueDeviceID"] as? String)
+        return PairingRecord(hostID: hostID, format: .lockdown, deviceUDID: plist["UDID"] as? String ?? plist["UniqueDeviceID"] as? String)
     }
 }

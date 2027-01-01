@@ -2,9 +2,8 @@ name: GlassStore
 
 options:
   bundleIdPrefix: com.illia
-  # Minimum matches the pinned idevice SDK (iOS 26.5).
   deploymentTarget:
-    iOS: "16.2"
+    iOS: "16.0"
   createIntermediateGroups: true
   groupSortPosition: top
 
@@ -22,8 +21,8 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: "0.6.1"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "0.7.0"
+    CURRENT_PROJECT_VERSION: "7"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
     ENABLE_MODULE_VERIFIER: NO
@@ -67,9 +66,18 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UIFileSharingEnabled: false
-        NSLocalNetworkUsageDescription: GlassStore connects to this device through your local VPN to install and refresh apps.
+        NSLocalNetworkUsageDescription: GlassStore connects to this device through your local VPN to install and refresh apps, and announces itself so that Settings can pair with it.
+        # Published while pairing, so that Settings lists "Pair with GlassStore".
+        NSBonjourServices:
+          - _remotepairing-pairable-host._tcp
         UIBackgroundModes:
           - fetch
+          # Keeps pairing going while the user types the code in Settings.
+          - audio
+        CFBundleURLTypes:
+          - CFBundleURLName: com.illia.glassstore
+            CFBundleURLSchemes:
+              - glassstore
         BGTaskSchedulerPermittedIdentifiers:
           - com.illia.glassstore.refresh
         UILaunchScreen: {}
@@ -84,11 +92,8 @@ targets:
         # every source you care about is HTTPS.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        # Needed so canOpenURL() can detect the install hand-off targets.
         LSApplicationQueriesSchemes:
           - livecontainer
-          - sidestore
-          - altstore
           - localdevvpn
 
   GlassStoreTests:

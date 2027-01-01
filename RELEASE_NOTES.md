@@ -1,0 +1,7 @@
+- Sources tab: browse apps from built-in sources, add your own, or make a source others can use
+- Pair right on your iPhone with a code, no pairing file (needs iOS 27)
+- WireGuard works as the VPN too (beta)
+- Setup guide on first launch
+- New bottom bar, and a Liquid Glass switch that really turns it off
+- GlassStore tells you when a new version is out
+- Opens on iOS 16 and later. This is a beta, so it may not work on every iPhone

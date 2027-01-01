@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: StoreModel
+    @EnvironmentObject private var flow: InstallFlow
 
     var body: some View {
         NavigationStack {
@@ -17,9 +18,13 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Section("Signing") {
-                    row("Set up installation", "lock.shield.fill", .blue) { OnDeviceSetupView() }
-                    row("Pairing record", "link", .green) { PairingView() }
+                Section("Look") {
+                    row("Customization", "paintpalette.fill", .pink) { CustomizeView() }
+                }
+                Section("Installing") {
+                    Button { flow.showSetup = true } label: { label("Setup guide", "sparkles", .blue) }.foregroundStyle(.primary)
+                    row("Pairing", "link", .green) { PairingView() }
+                    row("VPN", "network", .indigo) { VPNView() }
                     row("Local IPA signing", "signature", .orange) { SigningView() }
                 }
                 Section {
@@ -43,40 +48,25 @@ struct SettingsView: View {
                     Text("Apple binds sign-in to a machine identity produced by an anisette server. The other public servers stand in when the default does not answer. A server you host yourself must support anisette v3, and is used alone.")
                 }
 
-                Section {
-                    integrationRow("LiveContainer", detail: "Installs unsigned apps", on: store.integrations.liveContainer)
-                    integrationRow("SideStore", detail: "Signs with Apple ID", on: store.integrations.sideStore)
-                    integrationRow("AltStore", detail: "Signs with Apple ID", on: store.integrations.altStore)
-
-                    Button("Rescan") {
-                        store.checkIntegrations()
-                    }
-                } header: {
-                    Text("Other installers")
-                } footer: {
-                    Text("These external installers remain available as alternatives to GlassStore’s built-in installation flow.")
-                }
-
                 Section("About") {
                     NavigationLink("Credits") { CreditsView() }
-                    LabeledContent("Version", value: Bundle.main.shortVersion)
-                    Text("GlassStore can never ship on the App Store: it reads installed apps through LSApplicationWorkspace.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    LabeledContent("Version", value: "\(Bundle.main.shortVersion) Beta")
+                    BetaNote().font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background { GlassBackdrop().ignoresSafeArea() }
+            .glassStoreBackground()
             .navigationTitle("Settings")
         }
     }
 
     private func row<V: View>(_ title: String, _ icon: String, _ color: Color, @ViewBuilder to: () -> V) -> some View {
-        NavigationLink(destination: to) {
-            Label { Text(title) } icon: {
-                Image(systemName: icon).font(.footnote).foregroundColor(.white)
-                    .frame(width: 29, height: 29).background(color, in: RoundedRectangle(cornerRadius: 7))
-            }
+        NavigationLink(destination: to) { label(title, icon, color) }
+    }
+
+    private func label(_ title: String, _ icon: String, _ color: Color) -> some View {
+        Label { Text(title) } icon: {
+            Image(systemName: icon).font(.footnote).foregroundColor(.white)
+                .frame(width: 29, height: 29).background(color, in: RoundedRectangle(cornerRadius: 7))
         }
     }
 
@@ -88,20 +78,6 @@ struct SettingsView: View {
             "Waiting for code · \(email)"
         case .signedIn(let account, let team):
             team.map { "\(account) · \($0)" } ?? account
-        }
-    }
-
-    private func integrationRow(_ title: String, detail: String, on: Bool) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                Text(detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: on ? "checkmark.circle.fill" : "circle.dashed")
-                .foregroundStyle(on ? .green : .secondary)
         }
     }
 }

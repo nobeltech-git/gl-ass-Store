@@ -1,4 +1,4 @@
-# GlassStore – Xcode Project (iOS 16.4)
+# GlassStore – Xcode Project (iOS 16.0)
 
 Open **GlassStore.xcodeproj** in Xcode.
 
@@ -9,7 +9,7 @@ Open **GlassStore.xcodeproj** in Xcode.
 - Remote packages: OpenSSL 3.6.5000, ZIPFoundation 0.9.20
 - `IDevice.xcframework` (ios-arm64 only) under `build/DeviceLibraries/`
 - System libs: Security, SystemConfiguration, libresolv, libiconv, libz
-- Deployment target: **iOS 16.4**
+- Deployment target: **iOS 16.0**
 
 ## Steps
 1. Open `GlassStore.xcodeproj`
@@ -23,4 +23,4 @@ If packages show errors:
 - Clean Build Folder (⇧⌘K), then build again
 
 ## Note
-The original idevice SDK was built for newer iOS. The app target is 16.4 as requested; some native install features may still require a recent Xcode.
+The original idevice SDK was built for newer iOS. The app target is 16.0 as requested; some native install features may still require a recent Xcode.

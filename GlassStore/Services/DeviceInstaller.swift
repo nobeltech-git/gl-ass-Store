@@ -35,6 +35,13 @@ struct DeviceEndpoint: Sendable, Equatable {
     }
 }
 
+/// How the device's services are reached: through the remote pairing tunnel of iOS 17.4
+/// and later, or directly with a lockdown pairing file before that.
+private enum DeviceLink {
+    case tunnel(OpaquePointer, OpaquePointer)
+    case lockdown(OpaquePointer)
+}
+
 /// No await occurs while native handles are alive: idevice's AFC handles and
 /// adapter must stay on the same thread for their complete lifetime.
 actor DeviceInstaller {
@@ -53,7 +60,11 @@ actor DeviceInstaller {
     }
 
     private nonisolated func withConnection<T>(pairing: Data, endpoint: DeviceEndpoint,
-                                   _ action: (OpaquePointer, OpaquePointer, String) throws -> T) throws -> T {
+                                   _ action: (DeviceLink, String) throws -> T) throws -> T {
+        if let udid = PairingStore.lockdownUDID(in: pairing) {
+            guard !udid.isEmpty else { throw DeviceInstallError.setup("This pairing file does not name its iPhone. Make a new one.") }
+            return try withLockdown(pairing: pairing, endpoint: endpoint) { try action($0, udid) }
+        }
         var pairingHandle: OpaquePointer?
         try pairing.withUnsafeBytes { bytes in
             try check(rp_pairing_file_from_bytes(bytes.bindMemory(to: UInt8.self).baseAddress, UInt(pairing.count), &pairingHandle), stage: "Reading remote pairing")
@@ -77,7 +88,7 @@ actor DeviceInstaller {
                 adapter_free(adapter)
             }
         }
-        try check(error, stage: "Connecting to device; enable LocalDevVPN and check pairing")
+        try check(error, stage: "Connecting to this iPhone. Check that your VPN is on and pairing is done. This")
         guard let adapter, let handshake else { throw DeviceInstallError.setup("No device tunnel was established.") }
         var lockdown: OpaquePointer?
         try check(lockdownd_connect_rsd(adapter, handshake, &lockdown), stage: "Identifying device")
@@ -99,22 +110,75 @@ actor DeviceInstaller {
         guard let updated else { throw DeviceInstallError.setup("No updated pairing session was returned.") }
         defer { idevice_data_free(updated, length) }
         try PairingStore.updateRemoteSession(Data(bytes: updated, count: Int(length)), original: pairing, deviceUDID: udid)
-        return try action(adapter, handshake, udid)
+        return try action(.tunnel(adapter, handshake), udid)
+    }
+
+    private nonisolated func withLockdown<T>(pairing: Data, endpoint: DeviceEndpoint, _ action: (DeviceLink) throws -> T) throws -> T {
+        idevice_set_global_timeout(20)
+        let provider = try Self.lockdownProvider(pairing: pairing, endpoint: endpoint)
+        defer { idevice_provider_free(provider) }
+        let heartbeat = Heartbeat(pairing: pairing, endpoint: endpoint)
+        defer { heartbeat.stop() }
+        return try action(.lockdown(provider))
+    }
+
+    fileprivate static func lockdownProvider(pairing: Data, endpoint: DeviceEndpoint) throws -> OpaquePointer {
+        func check(_ error: UnsafeMutablePointer<IdeviceFfiError>?) throws {
+            guard let error else { return }
+            idevice_error_free(error)
+            throw DeviceInstallError.setup("The pairing file or the VPN address cannot be used.")
+        }
+        var file: OpaquePointer?
+        try pairing.withUnsafeBytes { bytes in
+            try check(idevice_pairing_file_from_bytes(bytes.bindMemory(to: UInt8.self).baseAddress, UInt(pairing.count), &file))
+        }
+        var address = try DeviceEndpoint(host: endpoint.host, port: 62078).socketAddress()
+        var provider: OpaquePointer?
+        // Takes over the pairing file.
+        try check(withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { idevice_tcp_provider_new($0, file, "GlassStore", &provider) }
+        })
+        guard let provider else { throw DeviceInstallError.setup("No device connection was established.") }
+        return provider
+    }
+
+    private nonisolated func openFiles(_ link: DeviceLink) throws -> OpaquePointer {
+        var client: OpaquePointer?
+        let error = switch link {
+        case .tunnel(let adapter, let handshake): afc_client_connect_rsd(adapter, handshake, &client)
+        case .lockdown(let provider): afc_client_connect(provider, &client)
+        }
+        try check(error, stage: "Opening device file transfer")
+        guard let client else { throw DeviceInstallError.setup("The device file-transfer service is unavailable.") }
+        return client
+    }
+
+    private nonisolated func openInstaller(_ link: DeviceLink) throws -> OpaquePointer {
+        var client: OpaquePointer?
+        let error = switch link {
+        case .tunnel(let adapter, let handshake): installation_proxy_connect_rsd(adapter, handshake, &client)
+        case .lockdown(let provider): installation_proxy_connect(provider, &client)
+        }
+        try check(error, stage: "Opening device installer")
+        guard let client else { throw DeviceInstallError.setup("The device installer is unavailable.") }
+        return client
     }
 
     func probe(pairing: Data, endpoint: DeviceEndpoint) throws -> String {
-        try withConnection(pairing: pairing, endpoint: endpoint) { _, _, udid in udid }
+        try withConnection(pairing: pairing, endpoint: endpoint) { link, udid in
+            // Without a tunnel nothing has been asked of the device yet.
+            if case .lockdown = link { installation_proxy_client_free(try openInstaller(link)) }
+            return udid
+        }
     }
 
     func install(ipa: URL, pairing: Data, endpoint: DeviceEndpoint, expectedUDID: String,
                  progress: @escaping @Sendable (Double) -> Void) throws {
-        try withConnection(pairing: pairing, endpoint: endpoint) { adapter, handshake, udid in
+        try withConnection(pairing: pairing, endpoint: endpoint) { link, udid in
             guard udid.caseInsensitiveCompare(expectedUDID) == .orderedSame else {
                 throw DeviceInstallError.setup("The connected device does not match the device registered for signing.")
             }
-            var afc: OpaquePointer?
-            try check(afc_client_connect_rsd(adapter, handshake, &afc), stage: "Opening device file transfer")
-            guard let afc else { throw DeviceInstallError.setup("The device file-transfer service is unavailable.") }
+            let afc = try openFiles(link)
             defer { afc_client_free(afc) }
             // A unique directory avoids touching another installer's files.
             let directory = "/PublicStaging/GlassStore-\(UUID().uuidString)"
@@ -142,66 +206,40 @@ actor DeviceInstaller {
             file = nil // close consumes the handle, even when it reports an error.
             try check(closeError, stage: "Closing staged IPA")
             try Task.checkCancellation()
-            var installer: OpaquePointer?
-            try check(installation_proxy_connect_rsd(adapter, handshake, &installer), stage: "Opening device installer")
-            guard let installer else { throw DeviceInstallError.setup("The device installer is unavailable.") }
+            let installer = try openInstaller(link)
             defer { installation_proxy_client_free(installer) }
             progress(0.85)
             try check(installation_proxy_install(installer, remotePath, nil), stage: "Installing signed app")
             progress(1)
         }
     }
+}
 
-    /// Every app on the device that a provisioning profile keeps running, with the
-    /// date it stops opening. App Store apps have no profile and are left out.
-    func sideloadedApps(pairing: Data, endpoint: DeviceEndpoint) throws -> [SideloadedApp] {
-        try withConnection(pairing: pairing, endpoint: endpoint) { adapter, handshake, _ -> [SideloadedApp] in
-            let profiles = try installedProfiles(adapter, handshake)
+/// iOS closes network connections to its services unless someone on the same network
+/// answers its heartbeat. Only needed without a tunnel.
+private final class Heartbeat: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stopped = false
+    private var isStopped: Bool { lock.withLock { stopped } }
+
+    init(pairing: Data, endpoint: DeviceEndpoint) {
+        let thread = Thread { [self] in
+            guard let provider = try? DeviceInstaller.lockdownProvider(pairing: pairing, endpoint: endpoint) else { return }
+            defer { idevice_provider_free(provider) }
             var client: OpaquePointer?
-            try check(installation_proxy_connect_rsd(adapter, handshake, &client), stage: "Opening app list")
-            guard let client else { throw DeviceInstallError.setup("The device's app list is unavailable.") }
-            defer { installation_proxy_client_free(client) }
-            var result: UnsafeMutableRawPointer?
-            var count = 0
-            try check(installation_proxy_get_apps(client, "User", nil, 0, &result, &count), stage: "Reading installed apps")
-            guard let result, count > 0 else { return [] }
-            let apps = result.bindMemory(to: plist_t?.self, capacity: count)
-            defer { idevice_plist_array_free(apps, UInt(count)) }
-            return (0..<count).compactMap { index -> SideloadedApp? in
-                guard let app = apps[index], let bundleID = text(app, "CFBundleIdentifier"),
-                      let entitlements = plist_dict_get_item(app, "Entitlements"),
-                      let applicationID = text(entitlements, "application-identifier"),
-                      let expiresAt = SideloadedApp.expiry(applicationID: applicationID, profiles: profiles) else { return nil }
-                return SideloadedApp(bundleID: bundleID,
-                    name: text(app, "CFBundleDisplayName") ?? text(app, "CFBundleName") ?? bundleID,
-                    version: text(app, "CFBundleShortVersionString") ?? "", expiresAt: expiresAt)
+            if let error = heartbeat_connect(provider, &client) { idevice_error_free(error) }
+            guard let client else { return }
+            defer { heartbeat_client_free(client) }
+            var interval: UInt64 = 15
+            while !isStopped {
+                var next: UInt64 = 0
+                let error = heartbeat_get_marco(client, interval, &next) ?? heartbeat_send_polo(client)
+                if let error { idevice_error_free(error); return }
+                interval = next + 5
             }
         }
+        thread.start()
     }
 
-    private nonisolated func installedProfiles(_ adapter: OpaquePointer, _ handshake: OpaquePointer) throws -> [SideloadedApp.Profile] {
-        var client: OpaquePointer?
-        try check(misagent_connect_rsd(adapter, handshake, &client), stage: "Opening profile list")
-        guard let client else { throw DeviceInstallError.setup("The device's profile list is unavailable.") }
-        defer { misagent_client_free(client) }
-        var profiles: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?
-        var lengths: UnsafeMutablePointer<Int>?
-        var count = 0
-        try check(misagent_copy_all(client, &profiles, &lengths, &count), stage: "Reading profiles")
-        guard let profiles, let lengths else { return [] }
-        defer { misagent_free_profiles(profiles, lengths, count) }
-        return (0..<count).compactMap { index in
-            profiles[index].flatMap { SideloadedApp.profile(from: Data(bytes: $0, count: lengths[index])) }
-        }
-    }
-
-    private nonisolated func text(_ dictionary: plist_t, _ key: String) -> String? {
-        // libplist owns the item; only the copied string is ours to free.
-        guard let item = plist_dict_get_item(dictionary, key) else { return nil }
-        var value: UnsafeMutablePointer<CChar>?
-        plist_get_string_val(item, &value)
-        guard let value else { return nil }
-        defer { plist_mem_free(value) }
-        return String(cString: value)
-    }
+    func stop() { lock.withLock { stopped = true } }
 }

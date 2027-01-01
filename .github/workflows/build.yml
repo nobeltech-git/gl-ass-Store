@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish this build as a GitHub release, which every GlassStore then offers as an update
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -48,7 +53,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            IPHONEOS_DEPLOYMENT_TARGET=16.2 \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -78,3 +83,30 @@ jobs:
           path: build/GlassStore-Pairing-Helper.zip
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: GlassStore-unsigned-ipa
+
+      # GlassStore reads the version from the title and shows RELEASE_NOTES.md as "What's new".
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"$/\1/p' project.yml)
+          test -n "$VERSION"
+          mv GlassStore-unsigned.ipa GlassStore.ipa
+          gh release create "v$VERSION" GlassStore.ipa --target "$GITHUB_SHA" \
+            --title "GlassStore $VERSION" --notes-file RELEASE_NOTES.md --prerelease

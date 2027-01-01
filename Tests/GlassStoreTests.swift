@@ -20,7 +20,7 @@ final class GlassStoreTests: XCTestCase {
         let source = try JSONDecoder().decode(SourceDocument.self, from: json).asStoreSource(at: url)
         XCTAssertEqual(source.id, url.absoluteString)
         XCTAssertEqual(source.apps.first?.latest?.version, "1.0")
-        XCTAssertEqual(source.apps.first?.latest?.downloadURL?.scheme, "https")
+        XCTAssertEqual(source.apps.first?.latest?.downloadURL.scheme, "https")
     }
 
     func testCredentialsRequireMatchingProfileAndPassword() async throws {

@@ -1,5 +1,6 @@
-import Foundation
 import Combine
+import CryptoKit
+import Foundation
 
 enum AppStatus: Equatable, Sendable {
     case available
@@ -13,18 +14,13 @@ enum AuthState: Equatable, Sendable {
     case signedIn(account: String, team: String?)
 }
 
-struct Integrations: Sendable, Equatable {
-    var liveContainer = false
-    var sideStore = false
-    var altStore = false
-}
-
 /// An IPA the user picked, copied and read, waiting to be installed.
 struct PendingInstall: Identifiable, Sendable {
     static let prefix = "GlassStore-import-"
 
     let id = UUID()
     let file: URL
+    /// Where it can be downloaded again, or the picked file.
     let source: URL
     let package: PackageInfo
 
@@ -42,15 +38,16 @@ struct PendingInstall: Identifiable, Sendable {
 final class StoreModel: ObservableObject {
     // Sources
     @Published private(set) var sources: [StoreSource] = []
-    @Published private(set) var loadingSourceIDs: Set<String> = []
-    @Published private(set) var refreshingApps: Set<String> = []
-    @Published private(set) var lastRefresh: Date?
-    @Published var searchText = ""
+    @Published private(set) var sourceURLs: [URL] = []
+    /// Why a source could not be read at its last try.
+    @Published private(set) var sourceErrors: [URL: String] = [:]
+    @Published private(set) var loadingSources = false
     @Published var lastError: String?
 
-    // Device / integrations
+    // Device
     @Published private(set) var installedVersions: [String: String] = [:]
-    @Published var integrations = Integrations()
+    /// The VPN that hands packets for this iPhone back to it.
+    @Published private(set) var vpn: VPNKind = .localDevVPN
 
     // Signing setup
     @Published var authState: AuthState = .signedOut
@@ -65,15 +62,15 @@ final class StoreModel: ObservableObject {
     @Published private(set) var installationMessage = "Ready"
     @Published private(set) var installationProgress: Double = 0
     @Published var deviceConnectionStatus = "Not checked"
-    /// As last read from the device; other tools can change it at any time.
-    @Published private(set) var sideloadedApps: [SideloadedApp] = []
-    @Published private(set) var sideloadedCheckedAt: Date?
     private let managedStore = InstalledAppStore()
 
     private var pending: PendingAppleSession?
 
     private let defaults: UserDefaults
     private static let sourcesKey = "com.illia.glassstore.sourceURLs"
+    private static let knownDefaultsKey = "knownDefaultSources"
+    private static let vpnKey = "vpnKind"
+    private static let wireGuardAccount = "wireGuardKeys"
     private static let anisetteKey = "com.illia.glassstore.anisetteServer"
     private static let sessionAccount = "appleSession"
     private static let identityAccount = "anisetteIdentity"
@@ -91,75 +88,26 @@ final class StoreModel: ObservableObject {
 
     var deviceUDID: String? { DeviceInfo.udid }
 
-    /// UDID of the iPhone this pairing file was created for.
-    var pairedUDID: String? { PairingStore.load()?.deviceUDID }
-
     var allApps: [StoreApp] { sources.flatMap(\.apps) }
-
-    var searchResults: [StoreApp] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return allApps }
-        return allApps.filter { app in
-            app.name.localizedCaseInsensitiveContains(query)
-                || app.developer.localizedCaseInsensitiveContains(query)
-                || app.bundleIdentifier.localizedCaseInsensitiveContains(query)
-        }
-    }
-
-    var installedApps: [StoreApp] {
-        searchResults.filter { status(for: $0) != .available }
-    }
-
-    var availableApps: [StoreApp] {
-        searchResults.filter { status(for: $0) == .available }
-    }
-
-    var updatesCount: Int {
-        allApps.filter { app in
-            if case .updateAvailable = status(for: app) { return true }
-            return false
-        }.count
-    }
-
-    var sourceURLs: [URL] {
-        let stored = defaults.stringArray(forKey: Self.sourcesKey) ?? []
-        return stored.compactMap(URL.init(string:))
-    }
-
-    var availableTargets: [InstallTarget] {
-        InstallRouter.availableTargets()
-    }
 
     func status(for app: StoreApp) -> AppStatus {
         let managed = managedApps.first { $0.id == app.bundleIdentifier }
         guard let installed = managed.flatMap({ installedVersions[$0.signedBundleID] ?? $0.version })
             ?? installedVersions[app.bundleIdentifier] else { return .available }
-        if let latest = app.latest?.version,
-           !installed.isEmpty,
-           Self.isNewer(latest, than: installed) {
-            return .updateAvailable(installed: installed, latest: latest)
+        if let latest = app.latest, latest.isSupported,
+           GlassStoreRelease.isNewer(latest.version, than: installed) {
+            return .updateAvailable(installed: installed, latest: latest.version)
         }
         return .installed
     }
 
-    nonisolated static func isNewer(_ candidate: String, than installed: String) -> Bool {
-        let lhs = candidate.split(separator: ".").map { Int($0) ?? 0 }
-        let rhs = installed.split(separator: ".").map { Int($0) ?? 0 }
-        for index in 0..<max(lhs.count, rhs.count) {
-            let left = index < lhs.count ? lhs[index] : 0
-            let right = index < rhs.count ? rhs[index] : 0
-            if left != right { return left > right }
-        }
-        return false
-    }
-
     // MARK: - Lifecycle
 
-    /// Called once when the home screen appears.
+    /// Called once when the app opens.
     func start() async {
         await IPASigner.shared.removeAbandonedWork()
         PendingInstall.removeAbandoned()
-        restoreSideloaded()
+        restoreVPN()
         do { managedApps = try managedStore.load() }
         catch { lastError = "Could not read the app refresh index: \(error.localizedDescription)" }
         restoreAuth()
@@ -167,103 +115,118 @@ final class StoreModel: ObservableObject {
             pairingSummary = "Paired · host \(record.shortHostID)…"
         }
         await reloadInstalled()
-        checkIntegrations()
-        await restoreSavedSources()
+        restoreSources()
     }
 
     func reloadInstalled() async {
         installedVersions = AppInventory.installedApps()
     }
 
-    func checkIntegrations() {
-        var next = Integrations()
-        next.liveContainer = installedVersions["com.kdt.livecontainer"] != nil || InstallRouter.canOpen("livecontainer")
-        next.sideStore = installedVersions["com.SideStore.SideStore"] != nil || InstallRouter.canOpen("sidestore")
-        next.altStore = installedVersions["com.rileytestut.AltStore"] != nil || InstallRouter.canOpen("altstore")
-        integrations = next
+    // MARK: - VPN
+
+    private func restoreVPN() {
+        vpn = defaults.string(forKey: Self.vpnKey).flatMap(VPNKind.init) ?? .localDevVPN
+        if vpn == .wireGuard { try? startWireGuard() }
     }
+
+    func use(_ kind: VPNKind) throws {
+        if kind == .wireGuard { try startWireGuard() } else { WireGuardReflector.shared.stop() }
+        vpn = kind
+        defaults.set(kind.rawValue, forKey: Self.vpnKey)
+    }
+
+    private func wireGuardKeys() throws -> WireGuardKeys {
+        if let data = Keychain.load(account: Self.wireGuardAccount),
+           let keys = try? JSONDecoder().decode(WireGuardKeys.self, from: data) { return keys }
+        let keys = WireGuardKeys.generate()
+        try Keychain.save(JSONEncoder().encode(keys), account: Self.wireGuardAccount)
+        return keys
+    }
+
+    private func startWireGuard() throws { try WireGuardReflector.shared.start(keys: wireGuardKeys()) }
+
+    /// The tunnel for the WireGuard app to import.
+    func wireGuardConfiguration() throws -> Data { Data(try wireGuardKeys().configuration().utf8) }
+
+    /// Everything that talks to the device gets its address here, so that GlassStore's
+    /// end of the WireGuard tunnel is up by then.
+    private func readyEndpoint() throws -> DeviceEndpoint {
+        if vpn == .wireGuard { try startWireGuard() }
+        return deviceEndpoint
+    }
+
+    func checkVPN() async throws -> Bool { await LoopbackProbe.check(host: try readyEndpoint().host) }
 
     // MARK: - Sources
 
-    func restoreSavedSources() async {
-        let urls = sourceURLs
-        guard !urls.isEmpty, sources.isEmpty else { return }
-        await load(urls: urls, remember: false)
+    private func restoreSources() {
+        var urls = (defaults.stringArray(forKey: Self.sourcesKey) ?? []).compactMap(URL.init(string:))
+        // A default source joins once; removing it is remembered.
+        let known = Set(defaults.stringArray(forKey: Self.knownDefaultsKey) ?? [])
+        urls += DefaultSources.all.filter { !known.contains($0.url) }.compactMap { URL(string: $0.url) }.filter { !urls.contains($0) }
+        defaults.set(Array(known.union(DefaultSources.all.map(\.url))), forKey: Self.knownDefaultsKey)
+        sourceURLs = urls
+        saveSources()
+        sources = listedURLs.compactMap(SourceLoader.cached)
     }
 
-    func addSource(_ rawInput: String) async {
-        guard let url = SourceLoader.normalize(rawInput) else {
-            lastError = SourceError.invalidURL.localizedDescription
-            return
-        }
-        await load(urls: [url], remember: true)
-    }
+    /// The user's own source comes first.
+    private var listedURLs: [URL] { (OwnSource.exported.map { [$0] } ?? []) + sourceURLs }
 
-    func removeSource(_ source: StoreSource) {
-        sources.removeAll { $0.id == source.id }
-        persist()
-    }
+    private func saveSources() { defaults.set(sourceURLs.map(\.absoluteString), forKey: Self.sourcesKey) }
 
-    /// Refresh every source, one after another.
-    func refreshAll() async {
-        await load(urls: sources.map(\.url), remember: false)
-        lastRefresh = Date()
-        await reloadInstalled()
-        checkIntegrations()
-        await refreshManagedApps()
-    }
-
-    /// Refresh just the source that carries this app.
-    func refresh(app: StoreApp) async {
-        if let managed = managedApps.first(where: { $0.id == app.bundleIdentifier }) {
-            do { try await refreshManagedApp(managed) }
-            catch { lastError = error.localizedDescription }
-            return
-        }
-        let url = app.sourceURL
-        refreshingApps.insert(app.id)
-        defer { refreshingApps.remove(app.id) }
-        await load(urls: [url], remember: false)
-        await reloadInstalled()
-    }
-
-    private func load(urls: [URL], remember: Bool) async {
-        guard !urls.isEmpty else { return }
-
-        for url in urls {
-            loadingSourceIDs.insert(url.absoluteString)
-            do {
-                let source = try await SourceLoader.load(from: url)
-                sources.removeAll { $0.id == source.id || $0.url == source.url }
-                sources.append(source)
-                lastError = nil
-            } catch {
-                lastError = "\(url.host() ?? url.absoluteString): \(error.localizedDescription)"
+    /// Reads every source again, all at once. One that cannot be reached keeps what it had.
+    func reloadSources() async {
+        guard !loadingSources else { return }
+        loadingSources = true
+        defer { loadingSources = false }
+        let urls = listedURLs
+        await withTaskGroup(of: (URL, Result<StoreSource, Error>).self) { group in
+            for url in urls {
+                group.addTask {
+                    do { return (url, .success(try await SourceLoader.load(from: url))) } catch { return (url, .failure(error)) }
+                }
             }
-            loadingSourceIDs.remove(url.absoluteString)
-        }
-
-        sources.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        if remember {
-            persist()
+            for await (url, result) in group {
+                // It may have been removed meanwhile.
+                guard listedURLs.contains(url) else { continue }
+                switch result {
+                case .success(let source): show(source)
+                case .failure(let error): sourceErrors[url] = error.localizedDescription
+                }
+            }
         }
     }
 
-    private func persist() {
-        defaults.set(sources.map(\.url.absoluteString), forKey: Self.sourcesKey)
+    private func show(_ source: StoreSource) {
+        sourceErrors[source.url] = nil
+        let order = listedURLs
+        sources = (sources.filter { $0.url != source.url && order.contains($0.url) } + [source])
+            .sorted { (order.firstIndex(of: $0.url) ?? 0) < (order.firstIndex(of: $1.url) ?? 0) }
     }
 
-    // MARK: - Install (hand-off)
-
-    func install(_ app: StoreApp, version: StoreVersion, using target: InstallTarget) async throws {
-        if target == .glassStore {
-            guard let url = version.downloadURL else { throw InstallRouteError.noDownloadURL }
-            try await installManaged(downloadURL: url, originalID: app.bundleIdentifier)
-            return
+    /// Adds a source once it was read, so that a wrong address is not kept.
+    func addSource(_ input: String) async throws {
+        guard let url = SourceLoader.normalize(input) else { throw SourceError.invalidURL }
+        let source = try await SourceLoader.load(from: url)
+        if !sourceURLs.contains(url) {
+            sourceURLs.append(url)
+            saveSources()
         }
-        try await InstallRouter.install(app: app, version: version, using: target)
-        await reloadInstalled()
+        show(source)
     }
+
+    func removeSource(_ url: URL) {
+        sourceURLs.removeAll { $0 == url }
+        sources.removeAll { $0.url == url }
+        sourceErrors[url] = nil
+        SourceLoader.forget(url)
+        saveSources()
+    }
+
+    func showOwnSource(at url: URL) async throws { show(try await SourceLoader.load(from: url)) }
+
+    // MARK: - Install
 
     var deviceEndpoint: DeviceEndpoint {
         let port = defaults.integer(forKey: "devicePort")
@@ -278,14 +241,24 @@ final class StoreModel: ObservableObject {
         defaults.set(Int(endpoint.port), forKey: "devicePort")
     }
 
-    var onDeviceSetupComplete: Bool {
-        guard case .signedIn = authState else { return false }
-        return PairingStore.load()?.format == .remote && !signingTeamID.isEmpty
+    /// iOS before 17.4 has no remote pairing tunnel; there the older kind of file is used.
+    static var usesLockdownPairing: Bool {
+        if #available(iOS 17.4, *) { return false }
+        return true
     }
 
-    private func remotePairingData() throws -> Data {
-        guard PairingStore.load()?.format == .remote else {
-            throw DeviceInstallError.setup("Import a remote pairing file from GlassStore Pairing Helper. A legacy lockdown file cannot establish the modern on-device connection.")
+    var isPaired: Bool { PairingStore.load().map { $0.format == .remote || Self.usesLockdownPairing } ?? false }
+
+    var isSigningReady: Bool {
+        guard case .signedIn = authState else { return false }
+        return !signingTeamID.isEmpty
+    }
+
+    var onDeviceSetupComplete: Bool { isPaired && isSigningReady }
+
+    private func pairingData() throws -> Data {
+        guard isPaired else {
+            throw DeviceInstallError.setup("Pair this iPhone with GlassStore first, in Settings → Pairing.")
         }
         return try PairingStore.exportData()
     }
@@ -293,7 +266,7 @@ final class StoreModel: ObservableObject {
     func checkDeviceConnection() async throws {
         deviceConnectionStatus = "Connecting…"
         do {
-            let udid = try await DeviceInstaller.shared.probe(pairing: remotePairingData(), endpoint: deviceEndpoint)
+            let udid = try await DeviceInstaller.shared.probe(pairing: pairingData(), endpoint: readyEndpoint())
             defaults.set(udid, forKey: "signingDeviceUDID")
             deviceConnectionStatus = "Connected to this device"
         } catch {
@@ -308,28 +281,46 @@ final class StoreModel: ObservableObject {
         installationProgress = 0
     }
 
-    private func downloadIPA(_ url: URL) async throws -> URL {
+    private func downloadIPA(_ url: URL, sha256: String? = nil) async throws -> URL {
         guard url.scheme?.lowercased() == "https" else { throw SigningError.message("The app download must use HTTPS.") }
-        let (file, response) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 300))
+        let progress = DownloadProgress { value in Task { @MainActor [weak self] in self?.installationProgress = value } }
+        let (file, response) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 300), delegate: progress)
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
               response.url?.scheme?.lowercased() == "https" else {
             try? FileManager.default.removeItem(at: file)
             throw SigningError.message("The app download failed.")
         }
+        if let sha256, !sha256.isEmpty {
+            let matches = try await Task.detached { try Self.hash(of: file) == sha256.lowercased() }.value
+            guard matches else {
+                try? FileManager.default.removeItem(at: file)
+                throw SigningError.message("The download does not match the checksum its source gives, so it was not installed.")
+            }
+        }
+        installationProgress = 0
         return file
     }
 
-    func installManaged(downloadURL: URL, originalID: String) async throws {
+    private nonisolated static func hash(of file: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty { hasher.update(data: chunk) }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Downloads an app of a source and reads what it is.
+    func prepareInstall(_ app: StoreApp, version: StoreVersion) async throws -> PendingInstall {
         try beginInstall()
         defer { installInProgress = false }
-        installationMessage = "Downloading app…"
-        let original = try await downloadIPA(downloadURL)
-        defer { try? FileManager.default.removeItem(at: original) }
-        try await signAndInstall(original: original, originalID: originalID, downloadURL: downloadURL)
+        installationMessage = "Downloading \(app.name)…"
+        let file = try await downloadIPA(version.downloadURL, sha256: version.sha256)
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try await prepareInstall(file, source: version.downloadURL)
     }
 
     /// Copies a picked IPA, whose access ends with the file picker, and reads what it is.
-    func prepareInstall(_ url: URL) async throws -> PendingInstall {
+    func prepareInstall(_ url: URL, source: URL? = nil) async throws -> PendingInstall {
         try await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
             let scoped = url.startAccessingSecurityScopedResource()
@@ -339,7 +330,7 @@ final class StoreModel: ObservableObject {
             do {
                 let file = directory.appendingPathComponent("app.ipa")
                 try fm.copyItem(at: url, to: file)
-                return PendingInstall(file: file, source: url, package: try PackageInfo.inspect(file))
+                return PendingInstall(file: file, source: source ?? url, package: try PackageInfo.inspect(file))
             } catch {
                 try? fm.removeItem(at: directory)
                 throw error
@@ -359,9 +350,9 @@ final class StoreModel: ObservableObject {
     }
 
     private func signAndInstall(original: URL, originalID: String, downloadURL: URL, embedCertificate: Bool = false) async throws {
-        let pairing = try remotePairingData()
+        let pairing = try pairingData()
         installationMessage = "Connecting to device…"
-        let udid = try await DeviceInstaller.shared.probe(pairing: pairing, endpoint: deviceEndpoint)
+        let udid = try await DeviceInstaller.shared.probe(pairing: pairing, endpoint: readyEndpoint())
         defaults.set(udid, forKey: "signingDeviceUDID")
         installationMessage = "Signing with Apple ID…"
         let context = try await appleSigningContext()
@@ -374,7 +365,7 @@ final class StoreModel: ObservableObject {
         let metadata = try SignedPackageInfo.read(from: signed)
         try Task.checkCancellation()
         installationMessage = "Sending and installing \(metadata.name)…"
-        try await DeviceInstaller.shared.install(ipa: signed, pairing: remotePairingData(), endpoint: deviceEndpoint, expectedUDID: udid) { [weak self] value in
+        try await DeviceInstaller.shared.install(ipa: signed, pairing: pairingData(), endpoint: readyEndpoint(), expectedUDID: udid) { [weak self] value in
             Task { @MainActor in self?.installationProgress = value }
         }
         do {
@@ -383,7 +374,6 @@ final class StoreModel: ObservableObject {
         } catch {
             throw SigningError.message("The app installed, but its refresh cache could not be saved: \(error.localizedDescription)")
         }
-        forgetSideloaded(metadata.bundleID)
         installationMessage = "Installed \(metadata.name)"
         installationProgress = 1
         await reloadInstalled()
@@ -446,37 +436,6 @@ final class StoreModel: ObservableObject {
         }
     }
 
-    // MARK: - Other apps on this iPhone
-
-    /// Apps other tools installed, such as SideStore, with their own expiry dates.
-    var otherSideloadedApps: [SideloadedApp] {
-        let own = Set(managedApps.map(\.signedBundleID) + [Bundle.main.bundleIdentifier ?? ""])
-        return sideloadedApps.filter { !own.contains($0.bundleID) }
-    }
-
-    func checkSideloadedApps() async throws {
-        let apps = try await DeviceInstaller.shared.sideloadedApps(pairing: remotePairingData(), endpoint: deviceEndpoint)
-        sideloadedApps = apps.sorted { $0.expiresAt < $1.expiresAt }
-        sideloadedCheckedAt = Date()
-        saveSideloaded()
-    }
-
-    private func forgetSideloaded(_ bundleID: String) {
-        sideloadedApps.removeAll { $0.bundleID == bundleID }
-        saveSideloaded()
-    }
-
-    private func saveSideloaded() {
-        defaults.set(try? JSONEncoder().encode(sideloadedApps), forKey: "sideloadedApps")
-        defaults.set(sideloadedCheckedAt, forKey: "sideloadedCheckedAt")
-    }
-
-    private func restoreSideloaded() {
-        sideloadedApps = defaults.data(forKey: "sideloadedApps")
-            .flatMap { try? JSONDecoder().decode([SideloadedApp].self, from: $0) } ?? []
-        sideloadedCheckedAt = defaults.object(forKey: "sideloadedCheckedAt") as? Date
-    }
-
     func refreshManagedApps(onlyExpiring: Bool = false, reportErrors: Bool = true) async {
         guard !installInProgress else { return }
         let records = managedApps.filter { !onlyExpiring || $0.expiresAt < Date().addingTimeInterval(24 * 60 * 60) }
@@ -491,6 +450,7 @@ final class StoreModel: ObservableObject {
 
     func refreshInBackground() async {
         restoreAuth()
+        restoreVPN()
         guard onDeviceSetupComplete else { return }
         guard let entries = try? managedStore.load() else { return }
         managedApps = entries
@@ -504,23 +464,45 @@ final class StoreModel: ObservableObject {
     func refreshGlassStore() async throws {
         try beginInstall()
         defer { installInProgress = false }
-        let pairing = try remotePairingData()
+        installationMessage = "Preparing GlassStore refresh…"
+        let original = try await AppSnapshot.shared.makeIPA(bundle: Bundle.main.bundleURL)
+        defer { try? FileManager.default.removeItem(at: original.deletingLastPathComponent()) }
+        try await installGlassStore(original)
+    }
+
+    /// Installs a new GlassStore over this one. Under the same name iOS keeps its data:
+    /// apps, sources, sign-in, pairing and settings.
+    func updateGlassStore(to release: GlassStoreRelease) async throws {
+        guard onDeviceSetupComplete else { throw SigningError.message("Finish setup first, so GlassStore can install its update.") }
+        try beginInstall()
+        defer { installInProgress = false }
+        installationMessage = "Downloading GlassStore \(release.version)…"
+        let file = try await downloadIPA(release.ipa)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let package = try PackageInfo.inspect(file)
+        guard package.bundleID == GlassStoreRelease.bundleID, GlassStoreRelease.isNewer(package.version, than: UpdateChecker.current) else {
+            throw SigningError.message("This release does not hold a newer GlassStore, so nothing was changed.")
+        }
+        try await installGlassStore(file)
+    }
+
+    private func installGlassStore(_ original: URL) async throws {
         installationMessage = "Connecting to device…"
-        let udid = try await DeviceInstaller.shared.probe(pairing: pairing, endpoint: deviceEndpoint)
+        let udid = try await DeviceInstaller.shared.probe(pairing: pairingData(), endpoint: readyEndpoint())
         defaults.set(udid, forKey: "signingDeviceUDID")
         var context = try await appleSigningContext()
         // Updating this process must retain its installed identifier, so its
         // container and Keychain remain accessible after the app restarts.
         context.preserveBundleIdentifier = true
-        installationMessage = "Preparing GlassStore refresh…"
-        let original = try await AppSnapshot.shared.makeIPA(bundle: Bundle.main.bundleURL)
-        defer { try? FileManager.default.removeItem(at: original.deletingLastPathComponent()) }
-        let signed = try await IPASigner.shared.sign(localURL: original, identity: .appleID(context))
-        installationMessage = "Refreshing GlassStore; the app may close…"
-        try await DeviceInstaller.shared.install(ipa: signed, pairing: remotePairingData(), endpoint: deviceEndpoint, expectedUDID: udid) { _ in }
+        installationMessage = "Signing GlassStore…"
+        let signed = try await IPASigner.shared.sign(localURL: original, identity: .appleID(context),
+                                                     options: SigningOptions(installedBundleID: Bundle.main.bundleIdentifier))
+        defer { try? FileManager.default.removeItem(at: signed) }
+        installationMessage = "Installing GlassStore; the app will close…"
+        try await DeviceInstaller.shared.install(ipa: signed, pairing: pairingData(), endpoint: readyEndpoint(), expectedUDID: udid) { _ in }
         // iOS may terminate us before this returns. Expiration is always read
         // from the installed bundle after relaunch, never assumed in advance.
-        installationMessage = "Refresh submitted. Reopen GlassStore if it closes."
+        installationMessage = "Done. Reopen GlassStore if it closes."
     }
 
     // MARK: - Anisette
@@ -740,30 +722,44 @@ final class StoreModel: ObservableObject {
 
     // MARK: - Pairing
 
-    func importPairing(text: String) {
-        do {
-            let record = try PairingStore.save(plistText: text)
-            pairingSummary = "Paired · host \(record.shortHostID)…"
-            if let udid = record.deviceUDID, AppleSigningService.validUDID(udid) { defaults.set(udid, forKey: "signingDeviceUDID") }
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
+    func importPairing(text: String) throws { try remember(PairingStore.save(plistText: text)) }
+    func importPairing(fileURL: URL) throws { try remember(PairingStore.save(fileURL: fileURL)) }
+    func importPairing(_ data: Data) throws { try remember(PairingStore.save(data)) }
 
-    func importPairing(fileURL: URL) {
-        do {
-            let record = try PairingStore.save(fileURL: fileURL)
-            pairingSummary = "Paired · host \(record.shortHostID)…"
-            if let udid = record.deviceUDID, AppleSigningService.validUDID(udid) { defaults.set(udid, forKey: "signingDeviceUDID") }
-            lastError = nil
-        } catch {
-            lastError = error.localizedDescription
-        }
+    private func remember(_ record: PairingRecord) throws {
+        pairingSummary = "Paired · host \(record.shortHostID)…"
+        deviceConnectionStatus = "Not checked"
+        if let udid = record.deviceUDID, AppleSigningService.validUDID(udid) { defaults.set(udid, forKey: "signingDeviceUDID") }
     }
 
     func forgetPairing() {
         PairingStore.clear()
         pairingSummary = nil
+    }
+}
+
+/// How this iPhone is reached from itself.
+enum VPNKind: String, CaseIterable, Identifiable, Sendable {
+    case localDevVPN, wireGuard, other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .localDevVPN: "LocalDevVPN"
+        case .wireGuard: "WireGuard"
+        case .other: "Other VPN"
+        }
+    }
+}
+
+private final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let report: @Sendable (Double) -> Void
+    private var observation: NSKeyValueObservation?
+
+    init(report: @escaping @Sendable (Double) -> Void) { self.report = report }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        observation = task.progress.observe(\.fractionCompleted) { [report] progress, _ in report(progress.fractionCompleted) }
     }
 }

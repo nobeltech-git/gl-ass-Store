@@ -123,8 +123,7 @@ struct AppleSigningView: View {
             }
         }
         .disabled(isWorking)
-        .scrollContentBackground(.hidden)
-        .background { GlassBackdrop().ignoresSafeArea() }
+        .glassStoreBackground()
         .navigationTitle("Apple ID & team")
         .navigationBarTitleDisplayMode(.inline)
         .task {
