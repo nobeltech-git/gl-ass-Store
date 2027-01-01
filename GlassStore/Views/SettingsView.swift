@@ -26,6 +26,7 @@ struct SettingsView: View {
                     row("Pairing", "link", .green) { PairingView() }
                     row("VPN", "network", .indigo) { VPNView() }
                     row("Local IPA signing", "signature", .orange) { SigningView() }
+                    ReminderToggle()
                 }
                 Section {
                     TextField("Anisette server", text: $store.anisetteServer)

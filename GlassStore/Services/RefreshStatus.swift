@@ -27,6 +27,12 @@ struct RefreshStatus: Equatable, Sendable {
         remaining = left <= 0 ? "Expired \(Self.duration(-left)) ago" : "\(Self.duration(left)) left"
     }
 
+    /// When to remind about something that expires then: a day before, or nil when that is over.
+    static func reminder(for expiry: Date, now: Date = Date()) -> Date? {
+        let date = expiry.addingTimeInterval(-24 * 3600)
+        return date > now.addingTimeInterval(60) ? date : nil
+    }
+
     static func duration(_ interval: TimeInterval) -> String {
         let minutes = Int(interval / 60)
         let (days, hours) = (minutes / 1440, minutes % 1440 / 60)

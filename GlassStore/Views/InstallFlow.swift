@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// What every screen shares: the selected tab, and the steps from picking an app to
@@ -10,7 +11,9 @@ final class InstallFlow: ObservableObject {
     @Published var showSetup = false
     @Published var showUpdate = false
     @Published var pending: PendingInstall?
-    @Published var errorText: String?
+    @Published var errorText: String? {
+        didSet { if errorText != nil { UINotificationFeedbackGenerator().notificationOccurred(.error) } }
+    }
     /// A picked IPA is being copied and read.
     @Published private(set) var reading = false
 

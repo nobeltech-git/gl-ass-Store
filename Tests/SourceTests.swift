@@ -45,6 +45,13 @@ final class SourceTests: XCTestCase {
         XCTAssertNil(SourceLoader.linkedSource(URL(string: "glassstore://source?url=file:///a")!))
     }
 
+    func testRemindsADayBeforeAndNotAboutThePast() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(RefreshStatus.reminder(for: now.addingTimeInterval(7 * 86400), now: now), now.addingTimeInterval(6 * 86400))
+        XCTAssertNil(RefreshStatus.reminder(for: now.addingTimeInterval(3600), now: now))
+        XCTAssertNil(RefreshStatus.reminder(for: now.addingTimeInterval(-3600), now: now))
+    }
+
     func testOwnSourceIsAValidSource() throws {
         var own = OwnSource()
         XCTAssertThrowsError(try own.document())

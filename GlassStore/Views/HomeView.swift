@@ -77,15 +77,18 @@ struct HomeView: View {
                 }
             }
             HStack(spacing: 10) {
-                Button { flow.refreshAll() } label: {
-                    Label("Refresh all", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
-                }
-                .prominentActionButton()
-                .disabled(store.managedApps.isEmpty)
-                Button { flow.importIPA() } label: {
+                let install = Button { flow.importIPA() } label: {
                     Label(flow.reading ? "Reading…" : "Install IPA", systemImage: "plus").frame(maxWidth: .infinity)
                 }
-                .glassActionButton()
+                if store.managedApps.isEmpty {
+                    install.prominentActionButton()
+                } else {
+                    Button { flow.refreshAll() } label: {
+                        Label("Refresh all", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
+                    }
+                    .prominentActionButton()
+                    install.glassActionButton()
+                }
             }
             .controlSize(.large)
             .disabled(flow.isBusy)
@@ -116,11 +119,15 @@ struct HomeView: View {
     private func card(for app: InstalledAppRecord) -> some View {
         let size = store.savedSize(of: app)
         let saved = size.map { "IPA \($0.formatted(.byteCount(style: .file)))" } ?? "IPA deleted"
-        return AppCard(name: app.name, detail: "\(app.version) · \(saved)", expiresAt: app.expiresAt, signedAt: app.installedAt) {
+        let update = store.update(for: app)
+        return AppCard(name: app.name, detail: update?.latest.map { "\(app.version) → \($0.version)" } ?? "\(app.version) · \(saved)", expiresAt: app.expiresAt, signedAt: app.installedAt) {
             ManagedAppIcon(app: app)
         } trailing: {
-            Button("Refresh") { flow.refresh(app) }
-                .buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(flow.isBusy)
+            HStack(spacing: 8) {
+                if let update { Button("Update") { flow.install(update) }.buttonStyle(.borderedProminent) }
+                Button("Refresh") { flow.refresh(app) }.buttonStyle(.bordered)
+            }
+            .buttonBorderShape(.capsule).disabled(flow.isBusy).fixedSize()
         }
         .onTapGesture { selected = app }
         .accessibilityAction(named: "Details") { selected = app }

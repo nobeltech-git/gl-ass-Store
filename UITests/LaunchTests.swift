@@ -19,6 +19,11 @@ final class LaunchTests: XCTestCase {
             sleep(1)
             picture(page)
         }
+        // The pages can be swiped back like those of Settings.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.navigationBars["Apple ID & team"].waitForExistence(timeout: 5))
+        app.buttons["Continue"].tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["My apps"].waitForExistence(timeout: 10))
     }

@@ -138,7 +138,7 @@ struct StoreAppIcon: View {
     let size: CGFloat
 
     var body: some View {
-        AsyncImage(url: app.iconURL) { phase in
+        AsyncImage(url: app.iconURL, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
             if let image = phase.image {
                 image.resizable().scaledToFill()
             } else {

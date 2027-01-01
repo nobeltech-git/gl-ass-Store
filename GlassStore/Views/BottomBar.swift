@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum AppTab: Hashable, CaseIterable {
     case home, sources, settings
@@ -44,7 +45,11 @@ struct MiniBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if store.installInProgress {
+            if let success = store.success, !store.installInProgress {
+                Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.green).frame(width: 32, height: 32)
+                Text(success).font(.subheadline.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 4)
+            } else if store.installInProgress {
                 ProgressView(value: store.installationProgress).progressViewStyle(.circular).frame(width: 32, height: 32)
                 Text(store.installationMessage).font(.subheadline.weight(.medium)).lineLimit(1)
                 Spacer(minLength: 4)
@@ -73,6 +78,8 @@ struct MiniBar: View {
             }
         }
         .foregroundStyle(.primary)
+        .animation(.easeInOut(duration: 0.25), value: store.installInProgress)
+        .animation(.easeInOut(duration: 0.25), value: store.success)
         .padding(.horizontal, 14)
         .contentShape(Rectangle())
         .onTapGesture { flow.tab = .home }
@@ -103,7 +110,10 @@ struct ClassicBar: View {
                 .padding(.horizontal, 12)
             HStack {
                 ForEach(AppTab.allCases, id: \.self) { item in
-                    Button { tab = item } label: {
+                    Button {
+                        if tab != item { UISelectionFeedbackGenerator().selectionChanged() }
+                        tab = item
+                    } label: {
                         VStack(spacing: 3) {
                             Image(systemName: item.symbol).font(.system(size: 22)).frame(height: 26)
                             Text(item.title).font(.caption2.weight(.medium))

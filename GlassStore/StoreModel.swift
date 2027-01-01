@@ -1,6 +1,7 @@
 import Combine
 import CryptoKit
 import Foundation
+import UIKit
 
 enum AppStatus: Equatable, Sendable {
     case available
@@ -57,7 +58,9 @@ final class StoreModel: ObservableObject {
     @Published var appleSigningStatus = "Not set up"
     /// Filled when Apple has no room for a new certificate.
     @Published private(set) var replaceableCertificates: [ListedCertificate] = []
-    @Published private(set) var managedApps: [InstalledAppRecord] = []
+    @Published private(set) var managedApps: [InstalledAppRecord] = [] { didSet { ExpiryReminder.plan(for: managedApps) } }
+    /// What just succeeded, shown for a few seconds.
+    @Published private(set) var success: String?
     @Published private(set) var installInProgress = false
     @Published private(set) var installationMessage = "Ready"
     @Published private(set) var installationProgress: Double = 0
@@ -99,6 +102,24 @@ final class StoreModel: ObservableObject {
             return .updateAvailable(installed: installed, latest: latest.version)
         }
         return .installed
+    }
+
+    /// The listing with a newer version of an installed app: from the source it came from
+    /// when that still has it, or else from any.
+    func update(for record: InstalledAppRecord) -> StoreApp? {
+        let listed = allApps.filter { $0.bundleIdentifier == record.id }
+        guard let app = listed.first(where: { $0.versions.contains { $0.downloadURL == record.downloadURL } }) ?? listed.first,
+              case .updateAvailable = status(for: app) else { return nil }
+        return app
+    }
+
+    private func celebrate(_ text: String) {
+        success = text
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if success == text { success = nil }
+        }
     }
 
     // MARK: - Lifecycle
@@ -377,6 +398,7 @@ final class StoreModel: ObservableObject {
             throw SigningError.message("The app installed, but its refresh cache could not be saved: \(error.localizedDescription)")
         }
         installationMessage = "Installed \(metadata.name)"
+        celebrate("\(metadata.name) is ready")
         installationProgress = 1
         await reloadInstalled()
     }

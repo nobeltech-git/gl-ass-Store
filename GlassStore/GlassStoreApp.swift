@@ -8,6 +8,8 @@ struct GlassStoreApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Icons and screenshots of the sources stay, so lists do not load them again.
+        URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 256 << 20)
         let store = StoreModel()
         _store = StateObject(wrappedValue: store)
         _flow = StateObject(wrappedValue: InstallFlow(store: store))
