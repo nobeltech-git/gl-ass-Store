@@ -1,26 +1,73 @@
-# GlassStore – Xcode Project (iOS 16.0)
+<p align="center"><img src="docs/img/logo.png" width="150" alt="GlassStore logo"></p>
 
-Open **GlassStore.xcodeproj** in Xcode.
+<h1 align="center">GlassStore</h1>
 
-## What is already included
-- All app sources (`GlassStore/`)
-- Info.plist + entitlements
-- Local package: `Vendor/Zsign`
-- Remote packages: OpenSSL 3.6.5000, ZIPFoundation 0.9.20
-- `IDevice.xcframework` (ios-arm64 only) under `build/DeviceLibraries/`
-- System libs: Security, SystemConfiguration, libresolv, libiconv, libz
-- Deployment target: **iOS 16.0**
+<p align="center"><b>Install apps on your iPhone, right from your iPhone.</b><br>Signed with your own Apple ID. iOS 16 and later.</p>
 
-## Steps
-1. Open `GlassStore.xcodeproj`
-2. Wait for packages to resolve (Zsign, OpenSSL, ZIPFoundation)
-3. Select **GlassStore** target → Signing & Capabilities → choose your **Team**
-4. Build for a **physical iPhone** (arm64). Simulator is not supported with this IDevice slice.
+<p align="center"><a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa"><b>Download the IPA</b></a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/releases">All versions</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
 
-If packages show errors:
-- File → Packages → Reset Package Caches
-- File → Packages → Resolve Package Versions
-- Clean Build Folder (⇧⌘K), then build again
+<p align="center">
+  <img src="docs/img/welcome.jpg" width="24%" alt="Setup">
+  <img src="docs/img/home.jpg" width="24%" alt="Home">
+  <img src="docs/img/glass.jpg" width="24%" alt="Sources with Liquid Glass">
+  <img src="docs/img/flat.jpg" width="24%" alt="Sources without Liquid Glass">
+</p>
 
-## Note
-The original idevice SDK was built for newer iOS. The app target is 16.0 as requested; some native install features may still require a recent Xcode.
+## What it does
+
+- **Install IPAs** from your files or from a source. GlassStore signs them on the phone with your Apple ID.
+- **Sources built in.** Search for an app and tap Install. Any AltStore or SideStore source works too, and you can make your own.
+- **Refresh** apps before they expire. Every app shows the time it has left, and GlassStore can remind you the day before.
+- **Updates.** GlassStore tells you when a new version of itself is out. Your other apps show an Update button when a source has a newer version.
+- **Liquid Glass, or not.** One switch changes the whole look.
+- **Use your own certificate** to sign an IPA and export it.
+
+## Get started
+
+You need an iPhone with iOS 16 or later, an Apple ID (a free one works) and Wi-Fi.
+
+1. **Download** [GlassStore.ipa](https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa).
+2. **Install it the first time** with a sideloading tool you already have, such as SideStore or AltStore.
+3. **Open GlassStore** and follow the setup:
+   - **VPN:** turn on LocalDevVPN, or use WireGuard (beta).
+   - **Pairing:** on iOS 27 you can pair right on the iPhone. On older versions, import a pairing file made on a computer with GlassStore Pairing Helper, idevice_pair or iloader.
+   - **Apple ID:** sign in and pick your team.
+
+After that, GlassStore refreshes and updates itself.
+
+### Example: install PPSSPP
+
+1. Turn on your VPN and open **Sources**.
+2. Find **PPSSPP** and tap **Install**.
+3. Wait for "PPSSPP is ready", then open it from your Home Screen.
+
+## Good to know
+
+- Apps signed with a free Apple ID last **7 days**. Tap **Refresh** before then. Apple allows 3 of them at a time, and GlassStore counts as one.
+- The VPN has to be on when you install or refresh. It only leads back to your iPhone, so your internet traffic does not go through it.
+- Your password goes only to Apple's sign-in and is not saved. Apple can flag accounts used for sideloading, so **use an Apple ID you can afford to lose**.
+- A pairing file holds private keys. Do not share it.
+- GlassStore may not work on every iPhone.
+
+## Build it yourself
+
+You need a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```sh
+brew install xcodegen
+python3 scripts/prepare-device-libraries.py
+xcodegen generate
+open GlassStore.xcodeproj
+```
+
+Pick your team under **Signing & Capabilities** and run it on an iPhone. More in [BUILD.md](BUILD.md).
+
+The website is in [`docs`](docs).
+
+## Credits
+
+Made by **Nobel Tech**.
+
+Built with idevice, Zsign, OpenSSL and ZIPFoundation. Their licenses are in [`Resources`](Resources). The website uses three.js and Inter.
+
+GlassStore is not made or approved by Apple. Only install apps you are allowed to use.
