@@ -15,7 +15,7 @@ struct VPNView: View {
     var body: some View {
         Form {
             Section {
-                Picker("VPN", selection: Binding(get: { store.vpn }, set: choose)) {
+                Picker("VPN", selection: Binding(get: { store.vpn }, set: { choose($0) })) {
                     ForEach(VPNKind.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
