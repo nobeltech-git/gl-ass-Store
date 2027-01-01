@@ -46,10 +46,19 @@ struct AnisetteIdentity: Codable, Sendable, Equatable {
     let userAgent: String
     let keychainID: Data
     let adiPB: Data
-    let serial: String
+    var serial: String
 
     var deviceID: String { Self.uuidString(keychainID) }
     var localUser: String { Self.localUser(keychainID) }
+
+    /// The identity with a serial number of its own when it was made with the shared
+    /// one. Apple takes it all the same, so nobody has to verify a new machine.
+    var withOwnSerial: AnisetteIdentity {
+        guard serial == AnisetteClient.sharedSerial else { return self }
+        var copy = self
+        copy.serial = AnisetteClient.newSerial()
+        return copy
+    }
 
     static func uuidString(_ bytes: Data) -> String {
         var rest = Substring(GSACrypto.hexString(bytes))
@@ -116,8 +125,16 @@ enum AnisetteClient {
     private static let akdUserAgent = "akd/1.0 CFNetwork/808.1.4"
 
     /// Apple refuses most new identities provisioned without a serial number (-29004).
-    /// This is the placeholder other sideloading tools send; it belongs to no real Mac.
-    static let placeholderSerial = "C02000000000"
+    /// Every sideloading tool sent this same one until Apple stopped taking it at a
+    /// sign-in (by 2027-01-01: -20970 for every account).
+    static let sharedSerial = "C02000000000"
+
+    /// So each identity gets one of its own, made up in the form Macs have had
+    /// since 2021, and keeps it.
+    static func newSerial() -> String {
+        let characters = Array("0123456789CDFGHJKLMNPQRTVWXY")
+        return String((0..<10).map { _ in characters.randomElement()! })
+    }
 
     static func normalize(_ server: String) -> String {
         var text = server.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -217,6 +234,7 @@ enum AnisetteClient {
             "X-Apple-I-MD-M": machine,
             "X-Apple-I-MD-RINFO": reply["X-Apple-I-MD-RINFO"] as? String ?? "17106176",
             "X-Apple-I-SRL-NO": identity.serial,
+            "X-Apple-I-MD-LU": identity.localUser,
             "X-Mme-Client-Info": identity.clientInfo,
             "User-Agent": identity.userAgent
         ])

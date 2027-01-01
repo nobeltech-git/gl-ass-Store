@@ -22,11 +22,14 @@ enum AppleAuthConfig {
     static let grandSlamAuthApp = "com.apple.gs.xcode.auth"
     static let developerClientID = "XABBG36SBA"
     static let developerProtocolVersion = "QH65B2"
-    static let xcodeVersion = "14.2 (14C18)"
+    static let xcodeVersion = "27.0 (27A5218g)"
 
     /// Apple answers a password exchange that does not name its app with -20970,
     /// "unknown account", whatever the account is.
     static let appHeaders = ["X-Apple-I-Client-Bundle-Id": "com.illia.glassstore", "X-Apple-Client-App-Name": "GlassStore"]
+
+    /// An address that cannot be an Apple ID: example.com is nobody's.
+    static let nobody = "nobody@example.com"
 }
 
 /// Where Apple sent the verification code.
@@ -88,6 +91,8 @@ enum SignInOutcome: Sendable {
 enum AppleAuthError: LocalizedError, Equatable {
     case badCredentials(String)
     case unknownAccount
+    /// "Unknown account" for every address: Apple wants something else of the client.
+    case requestRefused
     case accountLocked
     case incorrectVerificationCode
     case tooManyAttempts
@@ -108,6 +113,8 @@ enum AppleAuthError: LocalizedError, Equatable {
             return "Apple rejected that Apple ID or password. If they are right, Apple may be limiting sign-ins: wait a while before trying again. (\(detail))"
         case .unknownAccount:
             return "Apple does not know this Apple ID. Check the email address."
+        case .requestRefused:
+            return "Apple refused the sign-in without looking at your Apple ID (-20970). Your Apple ID is fine. Update GlassStore, or try again later."
         case .accountLocked:
             return "Apple locked this Apple ID for security reasons. Unlock it at iforgot.apple.com, then try again."
         case .incorrectVerificationCode:
@@ -252,7 +259,7 @@ enum AppleAuthService {
         var unavailable: [AnisetteClaim: Int] = [:]
         var mismatches = 0
 
-        if let savedIdentity, servers.contains(savedIdentity.server) {
+        if let savedIdentity = savedIdentity?.withOwnSerial, servers.contains(savedIdentity.server) {
             do {
                 let info = AnisetteClientInfo(clientInfo: savedIdentity.clientInfo, userAgent: savedIdentity.userAgent)
                 let gs = try await GrandSlam.open(info: info, server: savedIdentity.server)
@@ -278,10 +285,7 @@ enum AppleAuthService {
                 for _ in 0..<identitiesPerServer {
                     do {
                         let gs = try await GrandSlam.open(info: info, server: server)
-                        // The placeholder serial gets new identities accepted today. Should
-                        // Apple turn against it, go on without one.
-                        let serial = mismatches < 2 ? AnisetteClient.placeholderSerial : ""
-                        let identity = try await gs.provision(serial: serial)
+                        let identity = try await gs.provision(serial: AnisetteClient.newSerial())
                         return try await attempt(gs, identity: identity, account: account, password: password, server: anisetteServer)
                     } catch {
                         guard mayTryAnother(after: error) else { throw error }
@@ -290,7 +294,7 @@ enum AppleAuthService {
                         case .identityRefused(AppleAuthError.environmentMismatch, _):
                             mismatches += 1
                             continue
-                        case .serviceUnavailable:
+                        case .serviceUnavailable, .requestRefused:
                             unavailable[claim, default: 0] += 1
                         case .codeNotSent:
                             // Apple decides this by the client, not by the server.
@@ -334,9 +338,19 @@ enum AppleAuthService {
         }
         let gs = try await GrandSlam.open(
             info: AnisetteClientInfo(clientInfo: identity.clientInfo, userAgent: identity.userAgent), server: identity.server)
-        let anisette = try await AnisetteClient.headers(for: identity, preferred: anisetteServer)
-        let (token, expiry) = try await appToken(gs, anisette: anisette, dsid: session.dsid, renewal: renewal)
+        func request(as identity: AnisetteIdentity) async throws -> (token: String, expiry: Date?) {
+            let anisette = try await AnisetteClient.headers(for: identity, preferred: anisetteServer)
+            return try await appToken(gs, anisette: anisette, dsid: session.dsid, renewal: renewal)
+        }
         var renewed = session
+        let (token, expiry): (String, Date?)
+        do {
+            (token, expiry) = try await request(as: identity)
+        } catch AppleAuthError.unknownAccount where identity.serial == AnisetteClient.sharedSerial {
+            let own = identity.withOwnSerial
+            (token, expiry) = try await request(as: own)
+            renewed.identity = own
+        }
         renewed.authToken = token
         renewed.renewal?.expiresAt = expiry
         return renewed
@@ -401,14 +415,21 @@ enum AppleAuthService {
     static func mayTryAnother(after error: Error) -> Bool {
         if error is AnisetteError { return true }
         switch error as? AppleAuthError {
-        case .identityRefused, .serviceUnavailable, .codeNotSent: return true
+        case .identityRefused, .serviceUnavailable, .codeNotSent, .requestRefused: return true
         default: return false
         }
     }
 
     private static func attempt(_ gs: GrandSlam, identity: AnisetteIdentity, account: String,
                                 password: String, server: String) async throws -> SignInOutcome {
-        let handshake = try await authenticate(gs, identity: identity, account: account, password: password, server: server)
+        let handshake: Handshake
+        do {
+            handshake = try await authenticate(gs, identity: identity, account: account, password: password, server: server)
+        } catch AppleAuthError.unknownAccount {
+            // The address may be wrong, or Apple may be refusing this client whoever signs in.
+            guard await refusesEveryone(gs, identity: identity, server: server) else { throw AppleAuthError.unknownAccount }
+            throw AppleAuthError.requestRefused
+        }
         let channel: TwoFactorChannel
         let hint: String
         switch handshake.next {
@@ -429,6 +450,16 @@ enum AppleAuthService {
         }
         return .needsTwoFactor(pending: PendingAppleSession(account: account, password: password, dsid: handshake.dsid,
             idmsToken: handshake.idmsToken, channel: channel, identity: identity), hint: hint)
+    }
+
+    /// Whether Apple answers even an address that is nobody's with "unknown account".
+    /// Once it does look for the account, it answers that one differently.
+    private static func refusesEveryone(_ gs: GrandSlam, identity: AnisetteIdentity, server: String) async -> Bool {
+        guard let service = try? gs.url("gsService"), let publicKey = SRPClient().startAuthentication(),
+              let anisette = try? await AnisetteClient.headers(for: identity, preferred: server),
+              let reply = try? await gs.post(service, request: startRequest(publicKey: publicKey, anisette: anisette,
+                account: AppleAuthConfig.nobody), headers: AppleAuthConfig.appHeaders) else { return false }
+        return intValue((reply["Status"] as? [String: Any])?["ec"]) == -20970
     }
 
     private static func finish(_ handshake: Handshake, gs: GrandSlam, identity: AnisetteIdentity,
@@ -456,9 +487,8 @@ enum AppleAuthService {
         }
 
         func start() async throws -> [String: Any] {
-            try await gs.post(service, request: [
-                "A2k": publicKey, "cpd": clientDictionary(anisette), "ps": ["s2k", "s2k_fo"], "o": "init", "u": account
-            ], headers: AppleAuthConfig.appHeaders)
+            try await gs.post(service, request: startRequest(publicKey: publicKey, anisette: anisette, account: account),
+                              headers: AppleAuthConfig.appHeaders)
         }
         var first = try await start()
         if let resync = resyncData(first) {
@@ -526,7 +556,7 @@ enum AppleAuthService {
         let response = try await gs.post(try gs.url("gsService"), request: [
             "app": [app], "c": renewal.challenge, "checksum": checksum, "cpd": clientDictionary(anisette),
             "o": "apptokens", "t": renewal.idmsToken, "u": dsid
-        ])
+        ], headers: AppleAuthConfig.appHeaders)
         try checkStatus(response)
         // "XYZ" | 16-byte nonce | ciphertext | 16-byte tag
         guard let sealed = dataValue(response["et"]).map({ Data($0) }), sealed.count > 35, sealed.prefix(3) == Data("XYZ".utf8),
@@ -637,10 +667,21 @@ enum AppleAuthService {
 
     // MARK: - Request and response pieces
 
-    /// The "client provided data" every Grand Slam request carries.
-    private static func clientDictionary(_ anisette: AnisetteData) -> [String: String] {
-        ["bootstrap": "true", "icscrec": "true", "loc": "en_US", "pbe": "false", "prkgen": "true", "svct": "iCloud"]
-            .merging(anisette.machineHeaders) { $1 }
+    private static func startRequest(publicKey: Data, anisette: AnisetteData, account: String) -> [String: Any] {
+        ["A2k": publicKey, "cpd": clientDictionary(anisette), "ps": ["s2k", "s2k_fo"], "o": "init", "u": account]
+    }
+
+    /// The "client provided data" every Grand Slam request carries: what Apple's own
+    /// sign-in says of the device and the app. The routing info stays out, as Apple
+    /// refuses one that is not the identity's own (-22405).
+    static func clientDictionary(_ anisette: AnisetteData, now: Date = Date()) -> [String: String] {
+        var data = ["bootstrap": "true", "icscrec": "true", "loc": "en_US", "pbe": "false", "prkgen": "true", "svct": "iCloud",
+                    "X-Apple-I-Client-Time": ISO8601DateFormatter().string(from: now),
+                    "X-Apple-I-TimeZone": "UTC", "X-Apple-Locale": "en_US"]
+        data["X-Apple-I-MD-LU"] = anisette.headers["X-Apple-I-MD-LU"]
+        data["cbid"] = AppleAuthConfig.appHeaders["X-Apple-I-Client-Bundle-Id"]
+        data["capp"] = AppleAuthConfig.appHeaders["X-Apple-Client-App-Name"]
+        return data.merging(anisette.machineHeaders) { $1 }
     }
 
     /// The resync data of an answer whose status asks for one (hsc 434).
