@@ -116,9 +116,9 @@ function parts() {
   const flash = paint(256, 256, (g, S) => { const c = S / 2; disc(g, c, c, c, '#8f8c87'); for (let i = 0; i < 16; i++) disc(g, c, c, c * (.94 - i * .055), i % 2 ? '#c9c6bf' : '#dedbd4'); disc(g, c, c, c * .22, '#ece6cf'); disc(g, c, c, c * .1, '#fffdf4') });
   const glass = (o) => new THREE.MeshPhysicalMaterial({ roughness: .07, clearcoat: 1, clearcoatRoughness: .03, ...o });
   shared = {
-    grain, black: glass({ color: 0x030304, envMapIntensity: .55 }),
+    grain, black: glass({ color: 0x030304, clearcoat: .35, specularIntensity: .4 }),
     shade: new THREE.MeshBasicMaterial({ map: null, color: 0, transparent: true, depthWrite: false, alphaMap: paint(128, 128, (g, S) => { const c = S / 2, q = g.createRadialGradient(c, c, c * .5, c, c, c); q.addColorStop(0, '#8a8a8a'); q.addColorStop(.35, '#4a4a4a'); q.addColorStop(1, '#000'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); disc(g, c, c, c, q) }, false) }), dark: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: .6 }),
-    lens: [.26, .28, .3, .34, .36, .38].reduce((o, i) => (o[i] = glass({ map: lensTexture(i), roughness: .12, envMapIntensity: .4 }), o), {}),
+    lens: [.26, .28, .3, .34, .36, .38].reduce((o, i) => (o[i] = glass({ map: lensTexture(i), roughness: .12, clearcoat: .12, specularIntensity: .25 }), o), {}),
     dome: glass({ color: 0x05060c, roughness: .02, metalness: .2, iridescence: .35, iridescenceIOR: 1.5, iridescenceThicknessRange: [180, 420] }),
     flash: new THREE.MeshPhysicalMaterial({ map: flash, emissiveMap: flash, emissive: 0xffffff, emissiveIntensity: .13, roughness: .25, clearcoat: 1 }),
     home: new THREE.MeshStandardMaterial({ color: 0x55565a, metalness: 1, roughness: .3 }), eye: glass({ color: 0x0b1030, roughness: .05 }),

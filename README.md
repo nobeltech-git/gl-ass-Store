@@ -4,7 +4,7 @@
 
 <p align="center"><b>Install apps on your iPhone, right from your iPhone.</b><br>Signed with your own Apple ID. iOS 16 and later.</p>
 
-<p align="center"><a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa"><b>Download the IPA</b></a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/releases">All versions</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
+<p align="center"><a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa"><b>Download the IPA</b></a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/releases">All versions</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/archive/refs/heads/main.zip">Source code</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
 
 <p align="center">
   <img src="docs/img/welcome-n-t.jpg" width="24%" alt="Setup">
@@ -49,6 +49,16 @@ After that, GlassStore refreshes and updates itself.
 - A pairing file holds private keys. Do not share it.
 - GlassStore may not work on every iPhone.
 
+## Source code
+
+GlassStore is open source under the [MIT License](LICENSE). You can read it, change it and share your own version, as long as you keep the license text with it.
+
+**[Download the source code (.zip)](https://github.com/nobeltech-git/gl-ass-Store/archive/refs/heads/main.zip)**, or clone it:
+
+```sh
+git clone https://github.com/nobeltech-git/gl-ass-Store.git
+```
+
 ## Build it yourself
 
 You need a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -68,6 +78,8 @@ The website is in [`docs`](docs).
 
 Made by **Nobel Tech**.
 
-Built with idevice, Zsign, OpenSSL and ZIPFoundation. Their licenses are in [`Resources`](Resources). The website uses three.js and Mona Sans.
+Built with idevice, Zsign, OpenSSL and ZIPFoundation. The Apple sign-in follows [BariStore](https://github.com/barismd/BariStore). They keep their own licenses, which are all in [THIRD_PARTY_LICENSES.txt](GlassStore/Resources/THIRD_PARTY_LICENSES.txt). The website uses three.js and Mona Sans.
+
+The MIT License covers the code, not the GlassStore name and logo or other companies' trademarks.
 
 GlassStore is not made or approved by Apple. Only install apps you are allowed to use.
