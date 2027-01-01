@@ -50,7 +50,7 @@ struct SettingsView: View {
 
                 Section("About") {
                     NavigationLink("Credits") { CreditsView() }
-                    LabeledContent("Version", value: "\(Bundle.main.shortVersion) Beta")
+                    LabeledContent("Version", value: Bundle.main.shortVersion)
                     BetaNote().font(.caption).foregroundStyle(.secondary)
                 }
             }

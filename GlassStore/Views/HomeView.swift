@@ -1,10 +1,13 @@
 import SwiftUI
 
 struct HomeView: View {
+    static let moreAppsKey = "showMoreApps"
+
     @EnvironmentObject private var store: StoreModel
     @EnvironmentObject private var flow: InstallFlow
     @EnvironmentObject private var updates: UpdateChecker
     @AppStorage(GlassSetting.key) private var glassOn = true
+    @AppStorage(Self.moreAppsKey) private var showMoreApps = true
     @State private var selected: InstalledAppRecord?
     @State private var deletingIPA: InstalledAppRecord?
 
@@ -17,7 +20,7 @@ struct HomeView: View {
                     ownCard
                     ForEach(byExpiry) { card(for: $0) }
                     if store.managedApps.isEmpty { empty }
-                    moreApps
+                    if showMoreApps { moreApps }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -139,7 +142,7 @@ struct HomeView: View {
     }
 
     private var empty: some View {
-        Text("Tap Install IPA to add your first app, or pick one below. Hold an app’s card for more options.")
+        Text("Tap Install IPA to add your first app, or find one in Sources. Hold an app’s card for more options.")
             .font(.subheadline).foregroundStyle(.secondary)
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassSurface()
     }
@@ -165,7 +168,12 @@ struct HomeView: View {
         HStack {
             header("More apps")
             Spacer()
-            Button("See all") { flow.tab = .sources }.padding(.top, 8)
+            HStack(spacing: 18) {
+                Button("Hide") { withAnimation { showMoreApps = false } }
+                    .accessibilityHint("Turn it back on in Settings, Customization")
+                Button("See all") { flow.tab = .sources }
+            }
+            .padding(.top, 8)
         }
         if suggestions.isEmpty {
             if store.loadingSources { ProgressView().frame(maxWidth: .infinity).padding() }

@@ -175,4 +175,4 @@ jobs:
           test -n "$VERSION"
           mv GlassStore-unsigned.ipa GlassStore.ipa
           gh release create "v$VERSION" GlassStore.ipa --target "$GITHUB_SHA" \
-            --title "GlassStore $VERSION" --notes-file RELEASE_NOTES.md --prerelease
+            --title "GlassStore $VERSION" --notes-file RELEASE_NOTES.md --latest

@@ -30,6 +30,34 @@ final class LaunchTests: XCTestCase {
     func testEveryTabWithoutGlass() { walk(glass: false) }
 
     @MainActor
+    func testMoreAppsCanBeHiddenAndComesBack() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-setupDone", "YES"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["More apps"].waitForExistence(timeout: 30))
+        sleep(8)
+        picture("Hide 1 before")
+        app.buttons["Hide"].tap()
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["More apps"].exists)
+        picture("Hide 2 after")
+        // It stays hidden the next time GlassStore opens.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["My apps"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["More apps"].exists)
+        app.buttons["Settings"].firstMatch.tap()
+        app.staticTexts["Customization"].firstMatch.tap()
+        let toggle = app.switches["Show More apps"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        picture("Hide 3 switch")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        sleep(1)
+        app.buttons["Home"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["More apps"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     private func walk(glass: Bool) {
         let app = XCUIApplication()
         app.launchArguments = ["-setupDone", "YES", "-glassOn", glass ? "YES" : "NO"]

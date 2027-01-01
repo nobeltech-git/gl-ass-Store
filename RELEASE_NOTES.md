@@ -1,7 +1,10 @@
-- Sources tab: browse apps from built-in sources, add your own, or make a source others can use
+GlassStore 1.0 is here!
+
+- Sources tab: browse apps, add your own sources, or make a source others can use
 - Pair right on your iPhone with a code, no pairing file (needs iOS 27)
-- WireGuard works as the VPN too (beta)
+- Use LocalDevVPN or WireGuard (WireGuard is beta)
 - Setup guide on first launch
 - New bottom bar, and a Liquid Glass switch that really turns it off
+- Hide More apps on Home with one tap. Turn it back on in Settings → Customization
 - GlassStore tells you when a new version is out
-- Opens on iOS 16 and later. This is a beta, so it may not work on every iPhone
+- Opens on iOS 16 and later, but may not work on every iPhone

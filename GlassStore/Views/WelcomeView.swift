@@ -110,7 +110,7 @@ struct WelcomeView: View {
 struct BetaNote: View {
     var body: some View {
         Text(StoreModel.usesLockdownPairing
-             ? "GlassStore is a beta. It opens on iOS 16 and later, but on this iOS version it may not work."
-             : "GlassStore is a beta for iOS 16 and later. It may not work on every iPhone.")
+             ? "GlassStore opens on iOS 16 and later, but on this iOS version it may not work."
+             : "GlassStore is for iOS 16 and later. It may not work on every iPhone.")
     }
 }
