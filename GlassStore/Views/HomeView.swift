@@ -146,10 +146,18 @@ struct HomeView: View {
 
     /// One app of each source in turn, so that no source fills the list.
     private var suggestions: [StoreApp] {
+        // Plain loops: a lazy filter runs more than once, and would then skip what it saw.
         var seen = Set<String>()
-        let longest = store.sources.map(\.apps.count).max() ?? 0
-        let mixed = (0..<longest).lazy.flatMap { index in store.sources.compactMap { index < $0.apps.count ? $0.apps[index] : nil } }
-        return Array(mixed.filter { $0.latest?.isSupported == true && store.status(for: $0) == .available && seen.insert($0.bundleIdentifier).inserted }.prefix(6))
+        var found: [StoreApp] = []
+        for index in 0..<(store.sources.map(\.apps.count).max() ?? 0) {
+            for source in store.sources where index < source.apps.count {
+                let app = source.apps[index]
+                guard app.latest?.isSupported == true, store.status(for: app) == .available, seen.insert(app.bundleIdentifier).inserted else { continue }
+                found.append(app)
+                if found.count == 6 { return found }
+            }
+        }
+        return found
     }
 
     @ViewBuilder

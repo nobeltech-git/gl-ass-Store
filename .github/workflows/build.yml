@@ -86,7 +86,7 @@ jobs:
 
   # Opens the app on the oldest and the newest simulator the machine has.
   launch:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -95,6 +95,7 @@ jobs:
       - name: Prepare
         run: |
           set -euo pipefail
+          sudo xcode-select -s "$(ls -1d /Applications/Xcode*.app | sort -V | tail -n 1)/Contents/Developer"
           brew install xcodegen
           python3 scripts/prepare-device-libraries.py
           mkdir -p Tests/Fixtures
@@ -111,7 +112,7 @@ jobs:
 
       - name: Open it
         run: |
-          set -uo pipefail
+          set +e -o pipefail
           python3 - > sims.txt <<'PY'
           import json, subprocess
           found = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))['devices']
@@ -136,7 +137,8 @@ jobs:
             echo "::endgroup::"
           done < sims.txt
           mkdir -p pictures/crashes
-          cp ~/Library/Logs/DiagnosticReports/GlassStore* pictures/crashes/ 2>/dev/null || true
+          sleep 5
+          cp ~/Library/Logs/DiagnosticReports/*.ips pictures/crashes/ 2>/dev/null
           ls pictures/crashes
           exit $FAILED
 
