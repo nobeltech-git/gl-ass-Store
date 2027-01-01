@@ -130,7 +130,9 @@ final class StoreModel: ObservableObject {
     }
 
     func use(_ kind: VPNKind) throws {
-        if kind == .wireGuard { try startWireGuard() } else { WireGuardReflector.shared.stop() }
+        // Left running when another VPN is chosen: it is idle without the WireGuard app,
+        // and its port is not free at once after stopping.
+        if kind == .wireGuard { try startWireGuard() }
         vpn = kind
         defaults.set(kind.rawValue, forKey: Self.vpnKey)
     }

@@ -315,8 +315,17 @@ private final class KeepAwake {
     private static var silence: Data {
         func little<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
         let size: UInt32 = 16_000
-        return Data("RIFF".utf8) + little(size + 36) + Data("WAVEfmt ".utf8) + little(UInt32(16)) + little(UInt16(1)) + little(UInt16(1))
-            + little(UInt32(8_000)) + little(UInt32(16_000)) + little(UInt16(2)) + little(UInt16(16))
-            + Data("data".utf8) + little(size) + Data(count: Int(size))
+        var file = Data("RIFF".utf8)
+        file += little(size + 36)
+        file += Data("WAVEfmt ".utf8)
+        file += little(16 as UInt32)
+        // PCM, one channel, rate, bytes a second, bytes a sample, bits a sample.
+        for value: UInt16 in [1, 1] { file += little(value) }
+        for value: UInt32 in [8_000, 16_000] { file += little(value) }
+        for value: UInt16 in [2, 16] { file += little(value) }
+        file += Data("data".utf8)
+        file += little(size)
+        file += Data(count: Int(size))
+        return file
     }
 }
