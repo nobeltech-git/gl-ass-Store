@@ -4,7 +4,7 @@
 
 <p align="center"><b>Install apps on your iPhone, right from your iPhone.</b><br>Signed with your own Apple ID. iOS 16 and later.</p>
 
-<p align="center"><a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa"><b>Download the IPA</b></a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/releases">All versions</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/archive/refs/heads/main.zip">Source code</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
+<p align="center"><a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest"><b>Download</b></a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/releases">All versions</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/archive/refs/heads/main.zip">Source code</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
 
 <p align="center">
   <img src="docs/img/welcome-n-t.jpg" width="24%" alt="Setup">
@@ -26,7 +26,7 @@
 
 You need an iPhone with iOS 16 or later, an Apple ID (a free one works) and Wi-Fi.
 
-1. **Download** [GlassStore.ipa](https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa).
+1. **Download** GlassStore.ipa from the [newest release](https://github.com/nobeltech-git/gl-ass-Store/releases/latest), under Assets.
 2. **Install it the first time** with a sideloading tool you already have, such as SideStore or AltStore.
 3. **Open GlassStore** and follow the setup:
    - **VPN:** turn on LocalDevVPN, or use WireGuard (beta).
