@@ -1,5 +1,3 @@
-- Setup now slides from page to page like the Settings app, and you can swipe back
-- Apps with a newer version in your sources show an Update button on Home
-- Get a reminder the day before an app expires. Turn it on in Settings
-- A message and a vibration when an app is installed or something goes wrong
-- Cleaner Home, and icons load faster
+- GlassStore is now open source under the MIT License
+- Credits now thank Claude, which helped write the code
+- The licenses screen shows the full Zsign license
