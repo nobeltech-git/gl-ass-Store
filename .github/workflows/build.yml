@@ -97,7 +97,6 @@ jobs:
           set -euo pipefail
           brew install xcodegen
           python3 scripts/prepare-device-libraries.py
-          python3 scripts/prepare-simulator-library.py
           mkdir -p Tests/Fixtures
           xcodegen generate --spec project.yml
           xcodebuild -version
