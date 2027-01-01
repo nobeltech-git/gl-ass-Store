@@ -1,109 +1,81 @@
 import * as THREE from './lib/three.module.min.js';
+import { MODELS, buildPhone, studio } from './phones.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, x) => a + (b - a) * x;
 const smooth = x => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10) };
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, root = document.documentElement;
 const steps = $$('.step'), copies = steps.map(s => $('.copy', s));
 
-// ---------- Demo videos: steps follow the video, and tapping a step jumps to it ----------
-const videos = {};
+// ---------- Which iPhone ----------
+const KEY = 'glassstore-iphone', picker = $('#picker'), go = $('#go');
+let model = MODELS[0], chosen = null, onModel = () => {}; // model = what is shown, chosen = what the visitor confirmed
+try { chosen = MODELS.find(m => m.id === localStorage.getItem(KEY)) || null } catch { }
+if (chosen) model = chosen;
+// Screens: n = iOS 26 look, o = iOS 18 look · t = tall, s = short with a Home button
+const look = m => `${m.ios < 26 ? 'o' : 'n'}-${m.front === 'home' ? 's' : 't'}`;
+
+function fill(m) {
+  const now = m.ios >= 27, text = {
+    name: m.name.replace(/ \((\d..) generation\)/, ' ($1 gen)'), ios: m.ios,
+    iosLine: `iOS ${m.ios}`, look: m.ios >= 26 ? 'Liquid Glass with iOS 26 or later, or solid' : 'Solid, because Liquid Glass needs iOS 26',
+    pair: now ? 'Right on the phone with iOS 27. On older versions, with a pairing file.' : 'With a pairing file that you make on a computer once.',
+    pairShort: now ? 'On the phone with iOS 27, or with a pairing file' : 'With a pairing file from a computer',
+    computer: now ? `Not with iOS 27, which your ${m.name} can run: GlassStore pairs right on the phone. On older versions you make a pairing file on a computer once.` : `Once. Pairing without a file needs iOS 27, and your ${m.name} stops at iOS ${m.ios}. You make a pairing file on a computer and import it.`,
+  };
+  for (const e of $$('[data-f]')) e.textContent = text[e.dataset.f];
+  root.classList.toggle('is-old', m.ios < 26);
+}
+
+$('#models').innerHTML = [...new Set(MODELS.map(m => m.gen))].map(g => `<div class="gen" role="group" aria-label="iPhone ${g}"><span aria-hidden="true">${g}</span><div>${MODELS.filter(m => m.gen === g).map(m => `<label><input type="radio" name="iphone" value="${m.id}" aria-label="${m.name}"><span>${m.short === g ? 'iPhone ' + g : m.short}</span></label>`).join('')}</div></div>`).join('');
+const label = m => { go.disabled = !m; go.textContent = m ? `Continue with ${m.name.replace(/ \((\d..) generation\)/, ' $1 gen')}` : 'Pick one to continue' };
+function openPicker() {
+  root.classList.add('picking'); const r = chosen && $(`#models input[value="${chosen.id}"]`); if (r) r.checked = true;
+  label(chosen); if (!picker.open) picker.showModal(); if (r) r.closest('.gen').scrollIntoView({ block: 'center' });
+}
+$('#models').addEventListener('change', e => { model = MODELS.find(m => m.id === e.target.value); label(model); onModel(true) });
+picker.addEventListener('cancel', e => { if (!chosen) e.preventDefault() });
+picker.addEventListener('close', () => {
+  if (picker.returnValue === 'ok') { chosen = model; try { localStorage.setItem(KEY, chosen.id) } catch { } }
+  picker.returnValue = '';
+  if (!chosen) return openPicker(); // no way around it the first time
+  const back = model !== chosen; model = chosen; root.classList.remove('picking'); fill(model); media(); if (back) onModel(true);
+});
+go.value = 'ok'; $('#repick').onclick = openPicker; fill(model);
+
+// ---------- Demo videos: the line follows the video, and tapping a step jumps to it ----------
+const videos = {}, blobs = {};
+const type = document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') ? 'mp4' : 'webm';
 for (const s of $$('[data-video]')) {
-  const v = $('video', s), play = $('.play', s), beats = $$('li', s);
-  const o = videos[s.dataset.video] = { v, near: false, paused: calm };
-  o.sync = () => { if (o.near && !o.paused) v.play().catch(() => { o.paused = true; label() }); else v.pause() };
+  const v = $('video', s), play = $('.play', s), beats = $$('li', s), line = $('.beats', s);
+  const o = videos[s.dataset.video] = { v, near: false, paused: calm, src: '' };
   const label = () => play.textContent = o.paused ? 'Play' : 'Pause';
+  o.sync = () => { if (o.near && !o.paused) v.play().catch(e => { if (e.name === 'NotAllowedError') { o.paused = true; label() } }); else v.pause() };
+  // The whole file is loaded first, so jumping works on hosts that cannot send part of a file
+  o.load = name => { const url = `video/${name}.${type}`; if (o.src === url) return; o.src = url; (blobs[url] ||= fetch(url).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => URL.createObjectURL(b))).catch(() => { delete blobs[url]; return url }).then(u => { if (o.src === url) { v.src = u; o.sync() } }) };
   play.onclick = () => { o.paused = !o.paused; o.sync(); label() };
-  const mark = () => { let n = 0; beats.forEach((b, i) => { if (v.currentTime >= +b.dataset.t - .05) n = i }); beats.forEach((b, i) => b.classList.toggle('on', i === n)) };
-  beats.forEach(b => b.firstElementChild.onclick = () => { v.currentTime = +b.dataset.t; mark() });
-  // Load the whole file first, so jumping works on hosts that cannot send part of a file
-  const src = $$('source', v).find(x => v.canPlayType(x.type === 'video/mp4' ? 'video/mp4; codecs="avc1.640028"' : x.type)) || $('source', v);
-  fetch(src.src).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => { const t = v.currentTime; v.src = URL.createObjectURL(b); v.currentTime = t; o.sync() }).catch(() => {});
-  v.addEventListener('timeupdate', mark); v.addEventListener('seeked', mark); mark(); label();
+  o.mark = () => {
+    let n = 0; const t = v.currentTime, T = beats.map(b => +b.dataset.t); T.forEach((x, i) => { if (t >= x - .05) n = i });
+    beats.forEach((b, i) => b.classList.toggle('on', i === n));
+    const end = T[n + 1] ?? (v.duration || T[n] + 3), f = clamp((t - T[n]) / (end - T[n])), li = beats[n], H = line.clientHeight || 1;
+    line.style.setProperty('--at', clamp((li.offsetTop + li.offsetHeight * f) / H).toFixed(4));
+  };
+  beats.forEach(b => b.firstElementChild.onclick = () => { v.currentTime = +b.dataset.t; o.mark() });
+  for (const e of ['timeupdate', 'seeked', 'loadeddata']) v.addEventListener(e, o.mark);
+  label(); o.mark();
 }
-
 let glass = 1;
-$('#glass').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
-  e.currentTarget.setAttribute('aria-checked', on); glass = on ? 1 : 0;
-  steps[4].querySelector('img').src = on ? 'img/glass.jpg' : 'img/flat.jpg';
-};
-
-// ---------- The phone. 1 unit = 1 cm: 7.19 x 15.0 x 0.875, as on Apple's spec sheet ----------
-function rounded(w, h, r) {
-  const s = new THREE.Shape(), x = w / 2, y = h / 2, k = r * .45; // slightly squarer than a circle, like Apple's corners
-  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.bezierCurveTo(x - k, -y, x, -y + k, x, -y + r);
-  s.lineTo(x, y - r); s.bezierCurveTo(x, y - k, x - k, y, x - r, y);
-  s.lineTo(-x + r, y); s.bezierCurveTo(-x + k, y, -x, y - k, -x, y - r);
-  s.lineTo(-x, -y + r); s.bezierCurveTo(-x, -y + k, -x + k, -y, -x + r, -y);
-  return s;
+function media() { // flat pictures and videos for the chosen phone
+  const k = look(model); for (const n in videos) { videos[n].v.poster = `img/${n === 'setup' ? 'welcome' : 'home'}-${k}.jpg`; videos[n].load(`${n}-${k}`) }
+  $('#look img').src = `img/${glass ? 'glass' : 'flat'}-${k}.jpg`; $('#fresh img').src = `img/installed-${k}.jpg`;
 }
-function slab(w, h, d, r, bevel, mat) {
-  const g = new THREE.ExtrudeGeometry(rounded(w - bevel * 2, h - bevel * 2, r - bevel), { depth: d - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 10, curveSegments: 28 });
-  g.translate(0, 0, -(d - bevel * 2) / 2);
-  return new THREE.Mesh(g, mat);
-}
-function plate(w, h, r, mat) {
-  const g = new THREE.ShapeGeometry(rounded(w, h, r), 28), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5);
-  return new THREE.Mesh(g, mat);
-}
+$('#glass').onclick = e => { glass = glass ? 0 : 1; e.currentTarget.setAttribute('aria-checked', !!glass); media() };
+if (chosen) media(); else openPicker();
 
-function buildPhone(aniso) {
-  const phone = new THREE.Group(), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); phone.add(m); return m };
-  const metal = new THREE.MeshStandardMaterial({ color: 0x8fadc4, metalness: 1, roughness: .34 });
-  const backGlass = new THREE.MeshPhysicalMaterial({ color: 0x86a6bf, metalness: .55, roughness: .42, clearcoat: .5, clearcoatRoughness: .35 });
-  const black = new THREE.MeshPhysicalMaterial({ color: 0x020203, roughness: .12, clearcoat: 1, clearcoatRoughness: .05 });
-  const ring = new THREE.MeshStandardMaterial({ color: 0xa9c0d2, metalness: 1, roughness: .2 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x0b0d12, metalness: .6, roughness: .35 });
-  const T = .875, F = T / 2, B = -T / 2;
-
-  phone.add(slab(7.19, 15, T, 1.28, .2, metal));
-  add(plate(7.0, 14.81, 1.2, black), 0, 0, F + .004);
-
-  // Side buttons, and the antenna lines of the aluminium body
-  const btn = (x, y, h) => add(slab(.1, h, .26, .05, .03, metal), x, y, 0);
-  btn(-3.6, 4.15, .75); btn(-3.6, 2.75, 1.15); btn(-3.6, 1.3, 1.15); btn(3.6, 2.35, 1.85); btn(3.585, -2.1, 1.6);
-
-  // Back: glass panel, full-width camera plateau, three lenses
-  const turn = m => { m.rotation.y = Math.PI; return m };
-  add(turn(plate(6.25, 9.2, .95, backGlass)), 0, -2.05, B - .006);
-  add(slab(6.78, 4.0, .34, 1.12, .13, metal), 0, 5.12, B - .1);
-  const P = B - .27, cyl = (r, d, mat, x, y, z) => { const m = add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, d, 64), mat), x, y, z); m.rotation.x = Math.PI / 2; return m };
-  const coat = new THREE.MeshPhysicalMaterial({ color: 0x0a1020, roughness: .04, metalness: .3, clearcoat: 1, clearcoatRoughness: .02, iridescence: 1, iridescenceIOR: 1.8 });
-  for (const [x, y] of [[2.28, 6.05], [2.28, 4.1], [.5, 5.08]]) {
-    cyl(.86, .2, ring, x, y, P - .06); cyl(.77, .22, black, x, y, P - .065);
-    for (const [r, z] of [[.6, .18], [.44, .182]]) { const t = add(new THREE.Mesh(new THREE.TorusGeometry(r, .022, 12, 64), dark), x, y, P - z); t.material = dark }
-    const lens = add(new THREE.Mesh(new THREE.SphereGeometry(.34, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), coat), x, y, P - .165); lens.rotation.x = -Math.PI / 2; lens.scale.y = .2;
-  }
-  cyl(.3, .03, new THREE.MeshStandardMaterial({ color: 0xfff6e0, roughness: .35, emissive: 0x3a3428 }), -2.35, 6.15, P - .005);
-  cyl(.3, .03, black, -2.35, 4.05, P - .005);
-  cyl(.06, .03, dark, -2.35, 5.1, P - .005);
-
-  // Screens are stacked and faded into each other
-  const load = new THREE.TextureLoader(), prep = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t };
-  const screen = new THREE.Group(); phone.add(screen);
-  const layer = (t, i) => { const m = plate(6.69, 14.54, 1.03, new THREE.MeshBasicMaterial({ map: prep(t), transparent: true, opacity: 0, toneMapped: false, depthWrite: false })); m.position.z = F + .012; m.renderOrder = i + 1; screen.add(m); return m };
-  const img = n => load.load(`img/${n}.jpg`);
-  const vid = n => { const t = new THREE.VideoTexture(videos[n].v); t.generateMipmaps = false; return t };
-  const L = { welcome: layer(img('welcome'), 0), setup: layer(vid('setup'), 1), home: layer(img('home'), 2), install: layer(vid('install'), 3), flat: layer(img('flat'), 4), glass: layer(img('glass'), 5), done: layer(img('installed'), 6) };
-  const island = plate(1.75, .52, .26, new THREE.MeshBasicMaterial({ color: 0, transparent: true })); island.position.set(0, 6.72, F + .016); island.renderOrder = 20; phone.add(island);
-  return { phone, L };
-}
-
-// Softboxes around the phone give the metal something to reflect
-function studio(renderer) {
-  const s = new THREE.Scene(); s.background = new THREE.Color(0x050608);
-  const box = (x, y, z, w, h, power, color = 0xffffff) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m) };
-  box(0, 9, 2, 12, 5, 7); box(-9, 1, 3, 3, 12, 8); box(9, 2, 4, 2.5, 11, 6, 0xcfe4ff); box(3, 3, 11, 7, 4, 2.2); box(-4, -7, 6, 9, 2, 1.5, 0x9cc8ff); box(0, 2, -11, 14, 3, 1.5);
-  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, .03).texture; g.dispose(); return t;
-}
-
-// ---------- Scroll story ----------
-// turn: 180 = back. The phone flips between "No jailbreak" and the setup.
+// ---------- Scroll story. turn: 180 = back. The phone flips between the second part and the setup ----------
 const POSES = [
-  { turn: 212, tip: 6, lean: -7, size: .94, y: 0 },
-  { turn: 156, tip: -12, lean: 9, size: 1.5, y: -3.4 },
+  { turn: 209, tip: 7, lean: -7, size: .97, y: 0 },
+  { turn: 150, tip: 9, lean: 8, size: 1.6, y: -4 },
   { turn: -17, tip: 3, lean: 0, size: 1, y: 0 },
   { turn: -13, tip: 2, lean: 0, size: 1, y: 0 },
   { turn: 20, tip: 5, lean: -3, size: 1.06, y: 0 },
@@ -118,20 +90,35 @@ function place(y, vh) { // 0…5; rests on whole numbers while a part's text is 
 
 function start() {
   const canvas = $('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 1, 200);
+  renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = .82;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 1, 300), D = Math.PI / 180;
   scene.environment = studio(renderer);
-  const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(-4, 8, 10); scene.add(key);
-  const { phone, L } = buildPhone(renderer.capabilities.getMaxAnisotropy()); scene.add(phone);
+  const key = new THREE.DirectionalLight(0xffffff, 1), sc = key.shadow.camera; key.position.set(-7, 12, 14); key.castShadow = true;
+  key.shadow.mapSize.setScalar(innerWidth < 761 ? 1024 : 2048); key.shadow.radius = 5; key.shadow.normalBias = .02; sc.left = sc.bottom = -13; sc.right = sc.top = 13; sc.near = 1; sc.far = 60;
+  const holder = new THREE.Group(); scene.add(holder, key, key.target);
+
+  // Screens are stacked and faded into each other
+  const loader = new THREE.TextureLoader(), cache = {}, aniso = renderer.capabilities.getMaxAnisotropy();
+  const pic = (n, k) => cache[n + k] ||= (() => { const t = loader.load(`img/${n}-${k}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t })();
+  const film = {}; for (const n in videos) { const t = film[n] = new THREE.VideoTexture(videos[n].v); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false }
+  const mats = {}; for (const n of ['welcome', 'setup', 'home', 'install', 'flat', 'glass', 'installed']) mats[n] = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, toneMapped: false, depthWrite: false, map: film[n] || null });
+  let phone = null, spin = 0;
+  const use = m => {
+    if (phone) { holder.remove(phone.group); phone.dispose() }
+    phone = buildPhone(m); const { w, h, r, z } = phone.screen, k = look(m), g = phone.sheet(w, h, r);
+    Object.keys(mats).forEach((n, i) => { if (!film[n]) { mats[n].map = pic(n, k); mats[n].needsUpdate = true } const o = new THREE.Mesh(g, mats[n]); o.position.z = z; o.renderOrder = i + 3; phone.group.add(o) });
+    holder.add(phone.group);
+  };
+  use(model); onModel = turn => { use(model); if (turn && !calm) spin = 1 };
   window.addEventListener('pagehide', () => renderer.setAnimationLoop(null));
   window.addEventListener('pageshow', e => e.persisted && renderer.setAnimationLoop(frame));
 
-  let W = 0, H = 0, now = -1, gl = 1, last = 0, px = 0, py = 0, mx = 0, my = 0;
+  let W = 0, H = 0, now = 0, gl = 1, last = 0, px = 0, py = 0, mx = 0, my = 0, pick = root.classList.contains('picking') ? 1 : 0;
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight; measure();
-    if (w === W && h === H) return; W = w; H = h;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false);
-    cam.aspect = w / h; cam.updateProjectionMatrix();
+    if (w === W && h === H || !w) return; W = w; H = h;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(canvas); new ResizeObserver(resize).observe($('.story')); resize();
   if (!calm && matchMedia('(pointer:fine)').matches) addEventListener('pointermove', e => { px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5 });
@@ -139,29 +126,28 @@ function start() {
   const target = () => place(scrollY, innerHeight);
   now = target();
   function frame(t) {
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
-    if (scrollY > ends.at(-1) + 50) { for (const o of Object.values(videos)) if (o.near) { o.near = false; o.sync() } return }
-    const to = target(), ease = calm ? 1 : 1 - Math.exp(-dt * 9); now = Math.abs(to - now) < 1e-4 ? to : mix(now, to, ease);
-    gl = mix(gl, glass, calm ? 1 : 1 - Math.exp(-dt * 10)); mx = mix(mx, px, ease * .5); my = mix(my, py, ease * .5);
+    const dt = Math.min(.05, (t - last) / 1000), picking = root.classList.contains('picking'); last = t;
+    if (!picking && scrollY > ends.at(-1) + 50) { for (const o of Object.values(videos)) if (o.near) { o.near = false; o.sync() } return }
+    const to = target(), e = k => calm ? 1 : 1 - Math.exp(-dt * k); now = Math.abs(to - now) < 1e-4 ? to : mix(now, to, e(9));
+    gl = mix(gl, glass, e(10)); mx = mix(mx, px, e(4)); my = mix(my, py, e(4)); pick = mix(pick, picking ? 1 : 0, e(6)); spin = mix(spin, 0, e(4.5));
 
-    const i = Math.min(Math.floor(now), POSES.length - 2), f = smooth(now - i), a = POSES[i], b = POSES[i + 1], p = k => mix(a[k], b[k], f);
-    const sway = calm ? 0 : Math.sin(t / 1900), D = Math.PI / 180, narrow = W < 761;
-    phone.rotation.set((p('tip') + sway * 1.2 + my * 6) * D, (p('turn') + Math.cos(t / 2300) * (calm ? 0 : 2.5) + mx * 12) * D, p('lean') * D);
-    // Distance at which the phone fills the wanted part of the screen's height
-    const fill = narrow ? .56 : Math.min(.78, .78 * W / H / 1.15), span = 15 / fill, z = span / 2 / Math.tan(cam.fov / 2 * D);
-    cam.position.set(0, 0, z); const vis = span * cam.aspect, s = narrow ? mix(1, p('size'), .6) : p('size');
-    phone.scale.setScalar(s); phone.position.set(narrow ? 0 : vis * .235, (narrow ? span * .1 : span * -.035) + p('y') * (narrow ? .6 : 1) + sway * .08, 0);
+    const i = Math.min(Math.floor(now), POSES.length - 2), f = smooth(now - i), a = POSES[i], b = POSES[i + 1];
+    const gate = { turn: 205, tip: 5, lean: 0, size: .96, y: 0 }, p = k => mix(mix(a[k], b[k], f), gate[k], pick);
+    const sway = calm ? 0 : Math.sin(t / 1900), narrow = W < 761;
+    holder.rotation.set((p('tip') + sway * 1.2 + my * 7) * D, (p('turn') + spin * 300 + Math.cos(t / 2300) * (calm ? 0 : 2.5) + mx * 14) * D, p('lean') * D);
+    // Distance at which a 15 cm phone fills the wanted part of the screen's height; bigger iPhones really look bigger
+    const fill = narrow ? mix(.56, .33, pick) : Math.min(.78, .78 * W / H / 1.15), span = 15 / fill, s = narrow ? mix(1, p('size'), .45) : p('size');
+    cam.position.set(0, 0, span / 2 / Math.tan(cam.fov / 2 * D)); const vis = span * cam.aspect;
+    holder.scale.setScalar(s); holder.position.set(narrow ? 0 : vis * .24, (narrow ? span * mix(.1, .31, pick) : span * mix(-.035, 0, pick)) + p('y') * (narrow ? .6 : 1) + sway * .08, 0);
+    key.target.position.copy(holder.position); key.position.set(holder.position.x - 7, holder.position.y + 12, 14);
 
     // What the screen shows
-    const ready = n => videos[n].v.readyState > 1 ? 1 : 0;
-    const set = (m, o) => { m.material.opacity = o; m.visible = o > .003 };
-    const past = n => smooth((now - n + .6) * 3.5);
-    set(L.welcome, 1); set(L.setup, ready('setup')); set(L.home, past(3)); set(L.install, past(3) * ready('install'));
-    set(L.flat, past(4)); set(L.glass, past(4) * gl); set(L.done, past(5));
-    const near = { setup: now > 1.45 && now < 2.6, install: now > 2.4 && now < 3.6 };
-    for (const n in near) if (videos[n].near !== near[n]) { videos[n].near = near[n]; if (near[n] && !videos[n].paused) videos[n].v.currentTime = 0; videos[n].sync() }
+    const ready = n => videos[n].v.readyState > 1 ? 1 : 0, set = (n, o) => { mats[n].opacity = o; mats[n].visible = o > .003 }, past = n => smooth((now - n + .6) * 3.5);
+    set('welcome', 1); set('setup', ready('setup')); set('home', past(3)); set('install', past(3) * ready('install')); set('flat', past(4)); set('glass', past(4) * gl); set('installed', past(5));
+    const near = { setup: !picking && now > 1.45 && now < 2.6, install: !picking && now > 2.4 && now < 3.6 };
+    for (const n in near) { const o = videos[n]; if (o.near !== near[n]) { o.near = near[n]; if (near[n] && !o.paused) o.v.currentTime = 0; o.sync() } if (o.near && !o.paused) o.mark() }
 
-    copies.forEach((c, n) => { const o = clamp(1 - Math.abs(now - n) * 2.6), k = +o.toFixed(3); if (c.k === k) return; c.k = k; c.style.opacity = k; c.style.filter = k < 1 && !calm ? `blur(${((1 - k) * 14).toFixed(1)}px)` : ''; c.style.visibility = k ? 'visible' : 'hidden' });
+    copies.forEach((c, n) => { const o = clamp(1 - Math.abs(now - n) * 2.6), k = +o.toFixed(3); if (c.k === k) return; c.k = k; c.style.opacity = k; c.style.filter = k < 1 && !calm ? `blur(${((1 - k) * 12).toFixed(1)}px)` : ''; c.style.visibility = k ? 'visible' : 'hidden' });
     renderer.render(scene, cam);
   }
   renderer.setAnimationLoop(frame);
@@ -169,7 +155,7 @@ function start() {
 
 try { start() } catch (e) {
   console.warn('3D is not available, showing flat screens', e);
-  document.documentElement.classList.add('flat'); copies.forEach(c => c.removeAttribute('style'));
+  root.classList.add('flat'); copies.forEach(c => c.removeAttribute('style'));
   const io = new IntersectionObserver(es => es.forEach(e => { const o = Object.values(videos).find(o => o.v === e.target); o.near = e.isIntersecting; o.sync() }), { threshold: .4 });
   Object.values(videos).forEach(o => io.observe(o.v));
 }

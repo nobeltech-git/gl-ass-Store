@@ -2,22 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GlassStore</title>
-<meta name="claude:search" content="Website for GlassStore, an app that installs and refreshes other apps on an iPhone with your own Apple ID. Scrolling turns a 3D iPhone around and plays demos of the setup and of installing PPSSPP. Black, Apple-like product page with a download button and questions and answers.">
+<meta name="claude:search" content="Website for GlassStore, an app that installs and refreshes other apps on an iPhone with your own Apple ID. Visitors pick their iPhone model, from iPhone 8 to iPhone 18 Pro, and a realistic 3D model of it turns and plays setup and PPSSPP install demos as they scroll. Black, Apple-like product page.">
 <meta name="description" content="Install apps on your iPhone, right from your iPhone. Sign and refresh them with your own Apple ID. iOS 16 and later.">
 <meta property="og:title" content="GlassStore">
 <meta property="og:description" content="Install apps on your iPhone, right from your iPhone.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="img/logo.png">
+<link rel="preload" href="lib/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <nav>
   <a class="brand" href="#top"><img src="img/logo.png" alt="">GlassStore</a>
-  <div class="links"><a href="#setup">Setup</a><a href="#install">Install apps</a><a href="#get">Get started</a><a href="#questions">Questions</a></div>
-  <a class="btn blue small" href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa">Download</a>
+  <div class="links"><a href="#setup">Setup</a><a href="#install">PPSSPP</a><a href="#get">Install it</a><a href="#questions">Questions</a></div>
+  <button class="btn small" id="repick">Pick iPhone</button>
+  <a class="btn white small" href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa">Download</a>
 </nav>
+
+<dialog id="picker" aria-labelledby="ask">
+  <form method="dialog">
+    <header>
+      <h2 id="ask">Which iPhone do you have?</h2>
+      <p>The site shows your model and the steps for it. Not sure? Look in Settings, General, About.</p>
+    </header>
+    <div class="models" id="models"></div>
+    <footer><button class="btn white" id="go" disabled>Pick one to continue</button></footer>
+  </form>
+</dialog>
 
 <main id="top">
 <div class="story">
@@ -25,95 +39,106 @@
 
   <section class="step hero">
     <div class="copy">
-      <h1>Your iPhone.<br>More apps.</h1>
-      <p>GlassStore installs apps on your iPhone, right from your iPhone. Signed with your own Apple ID.</p>
+      <h1>More apps for your <span data-f="name">iPhone</span></h1>
+      <p>GlassStore installs IPA files and keeps them signed with your own Apple ID. It is free and needs no jailbreak.</p>
       <div class="row">
-        <a class="btn blue" href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa">Download the IPA</a>
-        <a class="btn" href="#get">How to get it</a>
+        <a class="btn white" href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa">Download the IPA</a>
+        <a class="btn" href="#get">How to install it</a>
       </div>
-      <small>Free. iOS 16 and later.</small>
     </div>
   </section>
 
   <section class="step">
     <div class="copy">
-      <h2>No jailbreak.</h2>
-      <p>Apps are signed on the phone and go straight onto it. Your password is only kept in memory while you sign in.</p>
+      <h2>Signing happens on the phone</h2>
+      <p>There is no signing server in between. You sign in with Apple directly, and your password is only kept in memory while you do.</p>
     </div>
   </section>
 
   <section class="step" id="setup" data-video="setup">
     <div class="copy">
-      <h2>Set up once.</h2>
+      <h2>Setup takes three steps</h2>
       <ol class="beats">
-        <li data-t="0"><button><b>Turn on a VPN</b><span>LocalDevVPN or WireGuard. Your internet traffic does not go through it.</span></button></li>
-        <li data-t="5"><button><b>Pair this iPhone</b><span>With a pairing file, or right on the phone with iOS 27.</span></button></li>
-        <li data-t="8"><button><b>Sign in</b><span>A free Apple ID works.</span></button></li>
+        <li data-t="0"><button><b>Turn on a VPN</b><span>LocalDevVPN or WireGuard. It only leads back to your iPhone.</span></button></li>
+        <li data-t="5"><button><b>Pair your iPhone</b><span data-f="pair">With a pairing file, or right on the phone with iOS 27.</span></button></li>
+        <li data-t="8"><button><b>Sign in with your Apple ID</b><span>A free one works.</span></button></li>
       </ol>
       <div class="row"><button class="btn small play">Pause</button><small>Demo, sped up</small></div>
     </div>
-    <video class="media" muted loop playsinline preload="auto" poster="img/welcome.jpg" aria-label="Demo of the GlassStore setup"><source src="video/setup.mp4" type="video/mp4"><source src="video/setup.webm" type="video/webm"></video>
+    <video class="media" muted loop playsinline preload="none" aria-label="Demo of the GlassStore setup"></video>
   </section>
 
   <section class="step" id="install" data-video="install">
     <div class="copy">
-      <h2>Install PPSSPP.</h2>
+      <h2>Installing PPSSPP</h2>
       <ol class="beats">
-        <li data-t="0"><button><b>Open Sources</b><span>PPSSPP plays PSP games. It is already in the list.</span></button></li>
-        <li data-t="3.1"><button><b>Tap Install</b><span>GlassStore downloads, signs and installs it.</span></button></li>
-        <li data-t="11"><button><b>Play</b><span>Open it from your Home Screen and add games you own.</span></button></li>
+        <li data-t="0"><button><b>Open Sources</b><span>PPSSPP, the PSP emulator, is already in the list.</span></button></li>
+        <li data-t="3.1"><button><b>Tap Install</b><span>GlassStore downloads it, signs it and puts it on your phone.</span></button></li>
+        <li data-t="11"><button><b>Open it from your Home Screen</b><span>Then add PSP games you own.</span></button></li>
       </ol>
       <div class="row"><button class="btn small play">Pause</button><small>Demo, sped up</small></div>
     </div>
-    <video class="media" muted loop playsinline preload="auto" poster="img/home.jpg" aria-label="Demo of installing PPSSPP with GlassStore"><source src="video/install.mp4" type="video/mp4"><source src="video/install.webm" type="video/webm"></video>
+    <video class="media" muted loop playsinline preload="none" aria-label="Demo of installing PPSSPP with GlassStore"></video>
   </section>
 
-  <section class="step">
+  <section class="step" id="look">
     <div class="copy">
-      <h2>Liquid Glass.<br>Or not.</h2>
-      <p>Try the switch. It is the same one you get in the app.</p>
-      <button class="switch" role="switch" aria-checked="true" id="glass"><span>Liquid Glass</span><i></i></button>
+      <div class="new">
+        <h2>Liquid Glass has an off switch</h2>
+        <p>Turn it off and the bar, cards and buttons go solid. Try it here. The app has the same switch.</p>
+        <button class="switch" role="switch" aria-checked="true" id="glass"><span>Liquid Glass</span><i></i></button>
+      </div>
+      <div class="old">
+        <h2>It fits older iPhones too</h2>
+        <p>Liquid Glass needs iOS 26, and <span data-f="name">your iPhone</span> stops at iOS <span data-f="ios">18</span>. GlassStore shows this solid design instead. Everything else works the same.</p>
+      </div>
     </div>
-    <img class="media" src="img/glass.jpg" alt="The Sources tab with Liquid Glass" loading="lazy">
+    <img class="media" alt="The Sources tab in GlassStore">
   </section>
 
-  <section class="step">
+  <section class="step" id="fresh">
     <div class="copy">
-      <h2>Always fresh.</h2>
-      <p>Apps signed with a free Apple ID last 7 days. You see the time left on every app, and one tap on Refresh starts it over.</p>
-      <p>GlassStore can remind you the day before. New versions show an Update button.</p>
+      <h2>Refresh every 7 days</h2>
+      <p>That is how long Apple lets a free account sign an app. GlassStore shows the time left on each one. Tap Refresh and the 7 days start again.</p>
+      <p>It can remind you the day before.</p>
     </div>
-    <img class="media" src="img/installed.jpg" alt="PPSSPP on the Home tab with 6 days 23 hours left" loading="lazy">
+    <img class="media" alt="PPSSPP on the Home tab with 6 days 23 hours left">
   </section>
 </div>
 
 <section class="band" id="get">
-  <h2>Get GlassStore</h2>
-  <div class="cards">
-    <div><h3>1. Download</h3><p>Get GlassStore.ipa from GitHub. It is free.</p></div>
-    <div><h3>2. Install it the first time</h3><p>Use a sideloading tool you already have, such as SideStore or AltStore, and sign it with your Apple ID.</p></div>
-    <div><h3>3. Follow the setup</h3><p>Open GlassStore and go through the setup pages. From then on it refreshes and updates itself.</p></div>
-  </div>
-  <div class="row mid">
-    <a class="btn blue" href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa">Download the IPA</a>
-    <a class="btn" href="https://github.com/nobeltech-git/gl-ass-Store">See it on GitHub</a>
+  <h2>Install GlassStore on your <span data-f="name">iPhone</span></h2>
+  <div class="guide">
+    <ol>
+      <li><b>Download GlassStore.ipa</b><p>Get it <a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa">from GitHub</a>.</p></li>
+      <li><b>Put it on your iPhone once with another tool</b><p>SideStore or AltStore work. Sign it with the Apple ID you want to keep using.</p></li>
+      <li><b>Turn on Developer Mode</b><p>Settings, Privacy &amp; Security, Developer Mode. iOS restarts your phone.</p></li>
+      <li><b>Open GlassStore and follow the setup</b><p>After that it refreshes and updates itself, without the other tool.</p></li>
+    </ol>
+    <dl>
+      <div><dt>Newest iOS</dt><dd data-f="iosLine">iOS 16 or later</dd></div>
+      <div><dt>Pairing</dt><dd data-f="pairShort">Pairing file, or on the phone with iOS 27</dd></div>
+      <div><dt>Look</dt><dd data-f="look">Liquid Glass with iOS 26 or later</dd></div>
+      <div><dt>Apps at a time</dt><dd>3 with a free Apple ID, GlassStore included</dd></div>
+      <div><dt>Price</dt><dd>Free</dd></div>
+    </dl>
   </div>
 </section>
 
 <section class="band" id="questions">
   <h2>Questions</h2>
-  <details><summary>Do I need a computer?</summary><p>Maybe once. On iOS 27, GlassStore can pair right on the iPhone. On older versions you make a pairing file on a computer one time and import it.</p></details>
-  <details><summary>Why does it need a VPN?</summary><p>iOS only lets an app install other apps through a VPN that leads back to the same iPhone. Keep it on when you install or refresh. Your internet traffic does not go through it.</p></details>
-  <details><summary>How many apps can I install?</summary><p>With a free Apple ID, Apple allows 3 sideloaded apps at a time, and GlassStore is one of them. Each lasts 7 days until you refresh it.</p></details>
-  <details><summary>Is my Apple ID safe?</summary><p>You sign in with Apple directly, and your password is not saved. Apple can still flag accounts used for sideloading, so use an Apple ID you can afford to lose.</p></details>
-  <details><summary>Can I add my own sources?</summary><p>Yes. Any AltStore or SideStore source works, and you can make your own in the app. Only add sources you trust.</p></details>
-  <details><summary>Will it work on my iPhone?</summary><p>GlassStore is for iOS 16 and later. It may not work on every iPhone.</p></details>
+  <div class="qa">
+    <div><h3>Why does it need a VPN?</h3><p>iOS only lets an app install other apps through a VPN that leads back to the same iPhone. Your internet traffic does not go through it. Turn it on when you install or refresh.</p></div>
+    <div><h3>Do I need a computer?</h3><p data-f="computer">On iOS 27 GlassStore can pair right on the phone. On older versions you make a pairing file on a computer once.</p></div>
+    <div><h3>Is my Apple ID safe?</h3><p>Your password is not saved. Apple can still flag accounts used for sideloading, so use an Apple ID you can afford to lose.</p></div>
+    <div><h3>Can I add my own sources?</h3><p>Any AltStore or SideStore source works, and you can make one in the app. Only add sources you trust.</p></div>
+  </div>
 </section>
 </main>
 
-<footer>
-  <p>Made by Nobel Tech. <a href="https://github.com/nobeltech-git/gl-ass-Store">GitHub</a> <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
-  <p>GlassStore is not made or approved by Apple. iPhone, iOS and Apple ID are trademarks of Apple Inc. PPSSPP belongs to its own developers.</p>
+<footer class="end">
+  <p>Made by Nobel Tech <a href="https://github.com/nobeltech-git/gl-ass-Store">GitHub</a> <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
+  <p>GlassStore is not made or approved by Apple, and may not work on every iPhone. iPhone, iOS and Apple ID are trademarks of Apple Inc. PPSSPP belongs to its own developers.</p>
 </footer>
 <script type="module" src="site.js"></script>
 </body>

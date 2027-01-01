@@ -7,10 +7,10 @@
 <p align="center"><a href="https://github.com/nobeltech-git/gl-ass-Store/releases/latest/download/GlassStore.ipa"><b>Download the IPA</b></a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/releases">All versions</a> · <a href="https://github.com/nobeltech-git/gl-ass-Store/issues">Report a problem</a></p>
 
 <p align="center">
-  <img src="docs/img/welcome.jpg" width="24%" alt="Setup">
-  <img src="docs/img/home.jpg" width="24%" alt="Home">
-  <img src="docs/img/glass.jpg" width="24%" alt="Sources with Liquid Glass">
-  <img src="docs/img/flat.jpg" width="24%" alt="Sources without Liquid Glass">
+  <img src="docs/img/welcome-n-t.jpg" width="24%" alt="Setup">
+  <img src="docs/img/home-n-t.jpg" width="24%" alt="Home">
+  <img src="docs/img/glass-n-t.jpg" width="24%" alt="Sources with Liquid Glass">
+  <img src="docs/img/flat-n-t.jpg" width="24%" alt="Sources without Liquid Glass">
 </p>
 
 ## What it does
@@ -68,6 +68,6 @@ The website is in [`docs`](docs).
 
 Made by **Nobel Tech**.
 
-Built with idevice, Zsign, OpenSSL and ZIPFoundation. Their licenses are in [`Resources`](Resources). The website uses three.js and Inter.
+Built with idevice, Zsign, OpenSSL and ZIPFoundation. Their licenses are in [`Resources`](Resources). The website uses three.js and Mona Sans.
 
 GlassStore is not made or approved by Apple. Only install apps you are allowed to use.
