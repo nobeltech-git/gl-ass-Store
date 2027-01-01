@@ -76,7 +76,7 @@ The website is in [`docs`](docs).
 
 ## Credits
 
-Made by **Nobel Tech**.
+Made by **Nobel Tech** with [Claude](https://claude.com/claude-code), Anthropic's AI, which helped write the app and the website.
 
 Built with idevice, Zsign, OpenSSL and ZIPFoundation. The Apple sign-in follows [BariStore](https://github.com/barismd/BariStore). They keep their own licenses, which are all in [THIRD_PARTY_LICENSES.txt](GlassStore/Resources/THIRD_PARTY_LICENSES.txt). The website uses three.js and Mona Sans.
 

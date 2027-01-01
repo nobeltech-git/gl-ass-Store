@@ -18,6 +18,23 @@ struct CreditsView: View {
 
             Section("Credits") {
                 contributor("Nobel Tech", username: "nobeltech-git", avatar: "NobelTechAvatar")
+                Link(destination: URL(string: "https://claude.com/claude-code")!) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "sparkles")
+                            .font(.title2)
+                            .foregroundStyle(.orange)
+                            .frame(width: 56, height: 56)
+                            .background(Color.orange.opacity(0.15), in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Claude").font(.headline).foregroundStyle(.primary)
+                            Text("Helped write the code").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.right").font(.caption)
+                    }
+                    .padding(.vertical, 4)
+                }
             }
 
             Section {
